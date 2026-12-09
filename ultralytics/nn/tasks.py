@@ -49,6 +49,7 @@ from ultralytics.nn.extra_modules.myModules import EUCB
 from ultralytics.nn.extra_modules.myModules import SEFN
 from ultralytics.nn.extra_modules.myModules import BasicBlock_SAC_S2, BasicBlock_SAC_S3, BasicBlock_SAC_S4
 from ultralytics.nn.extra_modules.myModules import SUFusion
+from ultralytics.nn.extra_modules.myModules import UnifiedRepStage
 
 
 try:
@@ -1105,6 +1106,9 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             block_type = globals()[args[1]]
             c1, c2 = ch[f], args[0] * block_type.expansion
             args = [c1, args[0], block_type, *args[2:]]
+        elif m is UnifiedRepStage:
+            c2 = ch[f]
+            args = [c2, *args]
         else:
             c2 = ch[f]
 

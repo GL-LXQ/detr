@@ -18,3 +18,4 @@ from .scam import SCAM
 from .sefn import SEFN
 from .sac import SAC, BasicBlock_SAC, BasicBlock_SAC_S2, BasicBlock_SAC_S3, BasicBlock_SAC_S4
 from .su_fusion import SUFusion
+from .unified_rep import PCRepDiff, RepDA, UnifiedRepStage

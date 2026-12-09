@@ -17,7 +17,8 @@ from ultralytics import RTDETR
 # 但是在val.py的时候精度为0，所以统一改成fp32，原则上没影响，只是存储的位数变多了。
 
 if __name__ == '__main__':
-    model = RTDETR('ultralytics/cfg/models/rt-detr/rtdetr-r18.yaml')
+    # model = RTDETR('ultralytics/cfg/models/rt-detr/rtdetr-r18.yaml')
+    model = RTDETR('ultralytics/cfg/models/rt-detr-2026/rtdetr-r18_sufusion.yaml')
     # model = RTDETR('ultralytics/cfg/models/rt-detr/rtdetr-r18_SEFN.yaml')
     # model = RTDETR('ultralytics/cfg/models/rt-detr/rtdetr-r18_SAC-SEFN.yaml')
     # model = RTDETR('ultralytics/cfg/models/rt-detr/experiment/rtdetr-r18_SAC-SEFN-P12_assa.yaml')
@@ -27,6 +28,7 @@ if __name__ == '__main__':
                 cache=False,
                 imgsz=640,
                 epochs=300,
+                lr0=0.0001,
                 batch=16, # batchsize 不建议乱动，一般来说4的效果都是最好的，越大的batch效果会很差(经验之谈)
                 workers=4, # Windows下出现莫名其妙卡主的情况可以尝试把workers设置为0
                 # device='0,1', # 指定显卡和多卡训练参考<使用教程.md>下方常见错误和解决方案
