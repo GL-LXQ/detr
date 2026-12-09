@@ -1,0 +1,58 @@
+# Ultralytics YOLO 🚀, AGPL-3.0 license
+# RT-DETR-l object detection model with P3-P5 outputs. For details see https://docs.ultralytics.com/models/rtdetr
+
+# Parameters
+nc: 80  # number of classes
+scales: # model compound scaling constants, i.e. 'model=yolov8n-cls.yaml' will call yolov8-cls.yaml with scale 'n'
+  # [depth, width, max_channels]
+  l: [1.00, 1.00, 1024]
+
+# From BiliBili 魔鬼面具
+backbone:
+  # [from, repeats, module, args]
+  - [-1, 1, ConvNormLayer, [32, 3, 2, None, False, 'relu']] # 0-P1/2
+  - [-1, 1, ConvNormLayer, [32, 3, 1, None, False, 'relu']] # 1
+  - [-1, 1, ConvNormLayer, [64, 3, 1, None, False, 'relu']] # 2
+  - [-1, 1, nn.MaxPool2d, [3, 2, 1]] # 3-P2/4
+  
+  # [ch_out, block_type, block_nums, stage_num, act, variant]
+  - [-1, 1, Blocks, [64, BasicBlock, 2, 2, 'relu']] # 4
+  - [-1, 1, Blocks, [128, BasicBlock, 2, 3, 'relu']] # 5-P3/8
+  - [-1, 1, Blocks, [256, BasicBlock, 2, 4, 'relu']] # 6-P4/16
+  - [-1, 1, Blocks, [512, BasicBlock, 2, 5, 'relu']] # 7-P5/32
+
+head:
+  - [-1, 1, Conv, [256, 1, 1, None, 1, 1, False]]  # 8 input_proj.2
+  - [-1, 1, AIFI, [1024, 8]] # 9
+  - [-1, 1, Conv, [256, 1, 1]]  # 10, P5, lateral_convs.0
+
+  - [-1, 1, PA_FEM, [256]]  # 11  N5
+  - [-1, 1, nn.ConvTranspose2d, [256, 3, 2, 1, 1]] # 12   N5上采样
+
+  - [6, 1, PA_FEM, [256]]  # 13  P4进入特征增强模块
+  - [12, 1, DynamicChannelWeight, []] # 14  上采样后的N5进入语义注意力 生成语义注意力权重
+  - [[-1, -2], 1, Multiply, []] # 15   注意力权重与P4点乘
+  - [[-1, 12], 1, Add, []] # 16   与N5相加得到输出N4
+  - [-1, 3, RepC3, [256, 0.5]] # 17 P4/16    经过Repc3得到N4
+
+  - [12, 1, nn.ConvTranspose2d, [256, 3, 2, 1, 1, 16]] # 18   N5再进行上采样
+  - [5, 1, PA_FEM, [256]]  # 19  P3进入特征增强模块  FBAFEM
+  - [18, 1, DynamicChannelWeight, []] # 20   N5进入语义注意力
+  - [[-1, -2], 1, Multiply, []] # 21    注意力权重与P3点乘
+  - [[-1, 18], 1, Add, []] # 22     相加得到输出N3
+  - [-1, 3, RepC3, [256, 0.5]] # 23 P3/8    经过Repc3得到N3
+
+  - [5, 1, nn.Conv2d, [256, 3, 2, 1]] # 24   P3下采样
+  - [-1, 1, LightSpatialAttention, [256]] # 25  P3进入通道注意力
+  - [[-1, 17], 1, Multiply, []] # 26   注意力权重与N4点乘
+  - [[-1, 24], 1, Add, []] # 27  点乘后再与P3进行残差相加
+  - [-1, 3, RepC3, [256, 0.5]] # 28 P4/16    S4
+
+  - [24, 1, nn.Conv2d, [256, 3, 2, 1]] # 29   P3再下采样
+  # - [-1, 1, SMSA, []] # 30   P3进入通道注意力
+  - [-1, 1, LightSpatialAttention, [256]]   #30
+  - [[-1, 11], 1, Multiply, []] # 31    注意力权重与N5点乘
+  - [[-1, 29], 1, Add, []] # 32  点乘后再与P3进行残差相加
+  - [-1, 3, RepC3, [256, 0.5]] # 33 P5/32   S5
+
+  - [[17, 23, 28, 33], 1, RTDETRDecoder, [nc, 256, 300, 4, 8, 3]]  # Detect(P3, P4, P5)
