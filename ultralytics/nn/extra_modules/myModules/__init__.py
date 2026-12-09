@@ -19,3 +19,14 @@ from .sefn import SEFN
 from .sac import SAC, BasicBlock_SAC, BasicBlock_SAC_S2, BasicBlock_SAC_S3, BasicBlock_SAC_S4
 from .su_fusion import SUFusion
 from .unified_rep import PCRepDiff, RepDA, UnifiedRepStage
+from .odb_block import (
+    CCOD,
+    FastBA,
+    ODBBlock,
+    PlainBottleneck,
+    BasicBlock_ODB,
+    BasicBlock_ODB_R075,
+    BasicBlock_ODB_NoOD,
+    BasicBlock_ODB_NoBA,
+    BasicBlock_PlainBottleneck,
+)

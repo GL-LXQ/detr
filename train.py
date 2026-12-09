@@ -1,3 +1,4 @@
+import argparse
 import warnings, os
 # os.environ["CUDA_VISIBLE_DEVICES"]="-1"    # 代表用cpu训练 不推荐！没意义！ 而且有些模块不能在cpu上跑
 # os.environ["CUDA_VISIBLE_DEVICES"]="0"     # 代表用第一张卡进行训练  0：第一张卡 1：第二张卡
@@ -17,8 +18,13 @@ from ultralytics import RTDETR
 # 但是在val.py的时候精度为0，所以统一改成fp32，原则上没影响，只是存储的位数变多了。
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--model', default='ultralytics/cfg/models/rt-detr-2026/rtdetr-r18_sufusion.yaml',
+                        help='RT-DETR model YAML path')
+    args = parser.parse_args()
+
     # model = RTDETR('ultralytics/cfg/models/rt-detr/rtdetr-r18.yaml')
-    model = RTDETR('ultralytics/cfg/models/rt-detr-2026/rtdetr-r18_sufusion.yaml')
+    model = RTDETR(args.model)
     # model = RTDETR('ultralytics/cfg/models/rt-detr/rtdetr-r18_SEFN.yaml')
     # model = RTDETR('ultralytics/cfg/models/rt-detr/rtdetr-r18_SAC-SEFN.yaml')
     # model = RTDETR('ultralytics/cfg/models/rt-detr/experiment/rtdetr-r18_SAC-SEFN-P12_assa.yaml')

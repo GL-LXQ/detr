@@ -11,12 +11,14 @@ import torch.nn as nn
 
 from ultralytics.nn.modules import *
 from ultralytics.nn.extra_modules import *
+from ultralytics.nn.extra_modules.deconv import DEConv as _DEConv
+from ultralytics.nn.extra_modules.orepa import ConvBN as _OREPAConvBN, OREPA as _OREPA
 from ultralytics.utils import DEFAULT_CFG_DICT, DEFAULT_CFG_KEYS, LOGGER, colorstr, emojis, yaml_load
 from ultralytics.utils.checks import check_requirements, check_suffix, check_yaml
 from ultralytics.utils.loss import v8ClassificationLoss, v8DetectionLoss, v8PoseLoss, v8SegmentationLoss
 from ultralytics.utils.plotting import feature_visualization
 from ultralytics.utils.torch_utils import (fuse_conv_and_bn, fuse_deconv_and_bn, initialize_weights, intersect_dicts,
-                                           make_divisible, model_info, scale_img, time_sync)
+                                           make_divisible, model_info, profile_macs, scale_img, time_sync)
 
 from ultralytics.nn.backbone.convnextv2 import *
 from ultralytics.nn.backbone.fasternet import *
@@ -50,12 +52,15 @@ from ultralytics.nn.extra_modules.myModules import SEFN
 from ultralytics.nn.extra_modules.myModules import BasicBlock_SAC_S2, BasicBlock_SAC_S3, BasicBlock_SAC_S4
 from ultralytics.nn.extra_modules.myModules import SUFusion
 from ultralytics.nn.extra_modules.myModules import UnifiedRepStage
-
-
-try:
-    import thop
-except ImportError:
-    thop = None
+from ultralytics.nn.extra_modules.myModules import (
+    ODBBlock,
+    PlainBottleneck,
+    BasicBlock_ODB,
+    BasicBlock_ODB_R075,
+    BasicBlock_ODB_NoOD,
+    BasicBlock_ODB_NoBA,
+    BasicBlock_PlainBottleneck,
+)
 
 
 class BaseModel(nn.Module):
@@ -142,7 +147,7 @@ class BaseModel(nn.Module):
             bs = x[0].size(0)
         else:
             bs = x.size(0)
-        flops = thop.profile(m, inputs=[x.copy() if c else x], verbose=False)[0] / 1E9 * 2 / bs if thop else 0  # FLOPs
+        flops = profile_macs(m, inputs=[x.copy() if c else x]) / 1E9 * 2 / bs  # FLOPs
         t = time_sync()
         for _ in range(10):
             m(x.copy() if c else x)
@@ -153,6 +158,31 @@ class BaseModel(nn.Module):
         if c:
             LOGGER.info(f"{sum(dt):10.2f} {'-':>10s} {'-':>10s}  Total")
 
+    @staticmethod
+    def _fusion_normalization(module):
+        if isinstance(module, (Conv, ConvTranspose)) and isinstance(
+            getattr(module, 'bn', None), nn.modules.batchnorm._BatchNorm
+        ):
+            return 'bn'
+        if isinstance(module, ConvNormLayer) and hasattr(module, 'norm'):
+            return 'norm'
+        return None
+
+    @staticmethod
+    def _deployment_hook(module):
+        if getattr(module, '_deploy_hook_applied', False) or getattr(module, 'deploy', None) is True:
+            return None
+        # Previously converted checkpoints may predate the per-module marker.
+        if isinstance(module, _DEConv) and not hasattr(module, 'conv1_1'):
+            return None
+        if isinstance(module, _OREPAConvBN) and not hasattr(module, 'bn'):
+            return None
+        if isinstance(module, _OREPA) and hasattr(module, 'orepa_reparam'):
+            return None
+        hook = getattr(module, 'switch_to_deploy', None)
+        return hook if callable(hook) else None
+
+    @torch.no_grad()
     def fuse(self, verbose=True):
         """
         Fuse the `Conv2d()` and `BatchNorm2d()` layers of the model into a single layer, in order to improve the
@@ -161,43 +191,49 @@ class BaseModel(nn.Module):
         Returns:
             (nn.Module): The fused model is returned.
         """
-        if not self.is_fused():
-            for m in self.model.modules():
-                if isinstance(m, (Conv, Conv2, DWConv)) and hasattr(m, 'bn'):
-                    if isinstance(m, Conv2):
+        if self.is_fused():
+            return self
+
+        for m in self.model.modules():
+            norm_name = self._fusion_normalization(m)
+            if norm_name is not None:
+                norm = getattr(m, norm_name)
+                if isinstance(m, ConvTranspose):
+                    m.conv_transpose = fuse_deconv_and_bn(m.conv_transpose, norm)
+                else:
+                    if isinstance(m, Conv2) and hasattr(m, 'cv2'):
                         m.fuse_convs()
-                    m.conv = fuse_conv_and_bn(m.conv, m.bn)  # update conv
-                    delattr(m, 'bn')  # remove batchnorm
-                    m.forward = m.forward_fuse  # update forward
-                if isinstance(m, ConvTranspose) and hasattr(m, 'bn'):
-                    m.conv_transpose = fuse_deconv_and_bn(m.conv_transpose, m.bn)
-                    delattr(m, 'bn')  # remove batchnorm
-                    m.forward = m.forward_fuse  # update forward
-                if isinstance(m, RepConv):
-                    m.fuse_convs()
-                    m.forward = m.forward_fuse  # update forward
-                if isinstance(m, ConvNormLayer):
-                    m.conv = fuse_conv_and_bn(m.conv, m.norm)  # update conv
-                    delattr(m, 'norm')  # remove batchnorm
-                    m.forward = m.forward_fuse  # update forward
-                if hasattr(m, 'switch_to_deploy'):
-                    m.switch_to_deploy()
-            self.info(verbose=verbose)
+                    m.conv = fuse_conv_and_bn(m.conv, norm)
+                if isinstance(m, Conv2):
+                    # Conv2.forward_fuse also serves branch-only fusion and still reads bn.
+                    m.bn = nn.Identity()
+                else:
+                    delattr(m, norm_name)
+                m.forward = m.forward_fuse
+            elif isinstance(m, RepConv) and m.forward != m.forward_fuse:
+                m.fuse_convs()
+                m.forward = m.forward_fuse
+
+            hook = self._deployment_hook(m)
+            if hook is not None:
+                hook()
+                m._deploy_hook_applied = True
+
+        self.info(verbose=verbose)
 
         return self
 
-    def is_fused(self, thresh=10):
-        """
-        Check if the model has less than a certain threshold of BatchNorm layers.
-
-        Args:
-            thresh (int, optional): The threshold number of BatchNorm layers. Default is 10.
-
-        Returns:
-            (bool): True if the number of BatchNorm layers in the model is less than the threshold, False otherwise.
-        """
-        bn = tuple(v for k, v in nn.__dict__.items() if 'Norm' in k)  # normalization layers, i.e. BatchNorm2d()
-        return sum(isinstance(v, bn) for v in self.modules()) < thresh  # True if < 'thresh' BatchNorm layers in model
+    def is_fused(self, thresh=None):
+        """Check for pending deployment conversions. An explicit threshold uses the legacy Norm count."""
+        if thresh is not None:
+            norms = tuple(v for k, v in nn.__dict__.items() if 'Norm' in k)
+            return sum(isinstance(m, norms) for m in self.modules()) < thresh
+        return not any(
+            self._fusion_normalization(m) is not None
+            or (isinstance(m, RepConv) and m.forward != m.forward_fuse)
+            or self._deployment_hook(m) is not None
+            for m in self.model.modules()
+        )
 
     def info(self, detailed=False, verbose=True, imgsz=640):
         """
@@ -1107,6 +1143,9 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             c1, c2 = ch[f], args[0] * block_type.expansion
             args = [c1, args[0], block_type, *args[2:]]
         elif m is UnifiedRepStage:
+            c2 = ch[f]
+            args = [c2, *args]
+        elif m in {ODBBlock, PlainBottleneck}:
             c2 = ch[f]
             args = [c2, *args]
         else:

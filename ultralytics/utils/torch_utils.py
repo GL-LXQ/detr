@@ -270,14 +270,43 @@ def model_info_for_loggers(trainer):
     return results
 
 
+def profile_macs(model, inputs):
+    """Count THOP MACs and include the functional convolutions in unfused CCOD."""
+    if thop is None:
+        return 0
+
+    from ultralytics.nn.extra_modules.myModules.odb_block import CCOD
+
+    # THOP registers buffers and changes training modes while profiling.
+    profiled_model = deepcopy(model)
+    ccod_macs = 0
+
+    def count_directional_convs(_module, _inputs, output):
+        nonlocal ccod_macs
+        # Each output element uses two depthwise convolutions with five taps each.
+        ccod_macs += output.numel() * 2 * 5
+
+    handles = [
+        module.register_forward_hook(count_directional_convs)
+        for module in profiled_model.modules()
+        if isinstance(module, CCOD) and not module.deploy
+    ]
+    try:
+        macs = thop.profile(profiled_model, inputs=inputs, verbose=False)[0]
+    finally:
+        for handle in handles:
+            handle.remove()
+    return macs + ccod_macs
+
+
 def get_flops(model, imgsz=640):
     """Return a YOLO model's FLOPs."""
     try:
         model = de_parallel(model)
         p = next(model.parameters())
         stride = 640
-        im = torch.empty((1, 3, stride, stride), device=p.device)  # input image in BCHW format
-        flops = thop.profile(deepcopy(model), inputs=[im], verbose=False)[0] / 1E9 * 2 if thop else 0  # stride GFLOPs
+        im = p.new_zeros((1, 3, stride, stride))  # input image in BCHW format
+        flops = profile_macs(model, inputs=[im]) / 1E9 * 2  # stride GFLOPs
         imgsz = imgsz if isinstance(imgsz, list) else [imgsz, imgsz]  # expand if int/float
         return flops * imgsz[0] / stride * imgsz[1] / stride  # 640x640 GFLOPs
     except Exception as e:
@@ -496,7 +525,7 @@ def profile(input, ops, n=10, device=None):
             m = m.half() if hasattr(m, 'half') and isinstance(x, torch.Tensor) and x.dtype is torch.float16 else m
             tf, tb, t = 0, 0, [0, 0, 0]  # dt forward, backward
             try:
-                flops = thop.profile(m, inputs=[x], verbose=False)[0] / 1E9 * 2 if thop else 0  # GFLOPs
+                flops = profile_macs(m, inputs=[x]) / 1E9 * 2  # GFLOPs
             except Exception:
                 flops = 0
 
