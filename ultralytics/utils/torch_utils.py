@@ -459,7 +459,7 @@ def strip_optimizer(f: Union[str, Path] = 'best.pt', s: str = '') -> None:
     Strip optimizer from 'f' to finalize training, optionally save as 's'.
 
     Args:
-        f (str): file path to model to strip the optimizer from. Default is 'best.pt'.
+        f (str | Path): path to a trusted Ultralytics checkpoint. Default is 'best.pt'.
         s (str): file path to save the model with stripped optimizer to. If not provided, 'f' will be overwritten.
 
     Returns:
@@ -474,7 +474,9 @@ def strip_optimizer(f: Union[str, Path] = 'best.pt', s: str = '') -> None:
             strip_optimizer(f)
         ```
     """
-    x = torch.load(f, map_location=torch.device('cpu'))
+    # Training checkpoints serialize the complete model and EMA objects.
+    load_kwargs = {'weights_only': False} if TORCH_1_13 else {}
+    x = torch.load(f, map_location=torch.device('cpu'), **load_kwargs)
     if 'model' not in x:
         LOGGER.info(f'Skipping {f}, not a valid Ultralytics model.')
         return
