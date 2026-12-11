@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CC-OD Architecture and Orthogonal Discrepancy Response</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #ffffff;
+      color: #111111;
+      font-family: "Times New Roman", Times, Georgia, serif;
+      padding: 20px 16px 28px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .toolbar {
+      width: 100%;
+      max-width: 964px;
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 10px;
+    }
+    .switch {
+      display: inline-flex;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+    }
+    .switch button {
+      border: none;
+      background: #ffffff;
+      color: #4b5563;
+      padding: 5px 12px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .switch button.active {
+      background: #1f2937;
+      color: #ffffff;
+    }
+    .canvas {
+      width: 100%;
+      max-width: 964px;
+      display: flex;
+      justify-content: center;
+    }
+    svg {
+      max-width: 100%;
+      height: auto;
+      display: block;
+    }
+    body.mode-dark .bright-only { display: none; }
+    body.mode-bright .dark-only { display: none; }
+
+    /* Bold crisp AAAI/TIP publication typography */
+    .tx-mod    { font-family: "Times New Roman", Times, Georgia, serif; font-size: 23px; font-weight: 700; fill: #111111; text-anchor: start; dominant-baseline: central; }
+    .tx-purp   { font-family: "Times New Roman", Times, Georgia, serif; font-size: 14px; font-weight: 700; fill: #5e35b1; text-anchor: middle; dominant-baseline: central; }
+    .tx-dim    { font-family: "Times New Roman", Times, Georgia, serif; font-size: 14.5px; font-style: italic; fill: #111111; text-anchor: middle; dominant-baseline: central; }
+    .tx-var    { font-family: "Times New Roman", Times, Georgia, serif; font-size: 14.5px; font-style: italic; font-weight: 700; fill: #111111; text-anchor: middle; dominant-baseline: central; }
+    .tx-var-bl { font-family: "Times New Roman", Times, Georgia, serif; font-size: 14px; font-style: italic; font-weight: 700; fill: #1d6fa5; text-anchor: middle; dominant-baseline: central; }
+    .tx-var-or { font-family: "Times New Roman", Times, Georgia, serif; font-size: 14px; font-style: italic; font-weight: 700; fill: #c95b12; text-anchor: middle; dominant-baseline: central; }
+    .tx-var-rd { font-family: "Times New Roman", Times, Georgia, serif; font-size: 14.5px; font-weight: 700; fill: #c62828; text-anchor: middle; dominant-baseline: central; }
+    .tx-sub    { font-family: "Times New Roman", Times, Georgia, serif; font-size: 11px; font-weight: 700; fill: #374151; text-anchor: middle; dominant-baseline: central; }
+    .tx-sign   { font-family: "Times New Roman", Times, Georgia, serif; font-size: 11.5px; font-weight: 700; fill: #1f2937; text-anchor: middle; dominant-baseline: central; }
+
+    .tx-foot-m { font-family: "Times New Roman", Times, Georgia, serif; font-size: 12.8px; font-weight: 700; fill: #c2188e; text-anchor: start; dominant-baseline: central; }
+    .tx-foot-p { font-family: "Times New Roman", Times, Georgia, serif; font-size: 12.8px; font-weight: 700; fill: #5e35b1; text-anchor: start; dominant-baseline: central; }
+
+    /* Right Warm Peach Inset Typography */
+    .tx-in-hd  { font-family: "Times New Roman", Times, Georgia, serif; font-size: 13.5px; font-weight: 700; fill: #1f2937; text-anchor: start; dominant-baseline: central; }
+    .tx-in-key { font-family: "Times New Roman", Times, Georgia, serif; font-size: 10.5px; font-weight: 700; fill: #374151; text-anchor: start; dominant-baseline: central; }
+    .tx-q-tit  { font-family: "Times New Roman", Times, Georgia, serif; font-size: 12.2px; font-weight: 700; fill: #1f2937; text-anchor: start; dominant-baseline: central; }
+    .tx-q-hi   { font-family: "Times New Roman", Times, Georgia, serif; font-size: 12.2px; font-weight: 700; fill: #c62828; text-anchor: start; dominant-baseline: central; }
+    .tx-q-eq   { font-family: "Times New Roman", Times, Georgia, serif; font-size: 11px; fill: #374151; text-anchor: start; dominant-baseline: central; }
+    .tx-q-prod { font-family: "Times New Roman", Times, Georgia, serif; font-size: 11px; fill: #4b5563; text-anchor: start; dominant-baseline: central; }
+    .tx-q-r0   { font-family: "Times New Roman", Times, Georgia, serif; font-size: 12.2px; font-weight: 700; fill: #374151; text-anchor: middle; dominant-baseline: central; }
+    .tx-q-r1   { font-family: "Times New Roman", Times, Georgia, serif; font-size: 12.8px; font-weight: 700; fill: #ffffff; text-anchor: middle; dominant-baseline: central; }
+
+    .arr-ln    { fill: none; stroke: #1a1a1a; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+    .arr-ln-bl { fill: none; stroke: #1d6fa5; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+    .arr-ln-or { fill: none; stroke: #c95b12; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+    .arr-ln-rd { fill: none; stroke: #c62828; stroke-width: 1.95; stroke-linecap: round; stroke-linejoin: round; }
+    .op-c      { fill: #ffffff; stroke: #1a1a1a; stroke-width: 1.85; }
+    .op-c-rd   { fill: #fde2e2; stroke: #c62828; stroke-width: 1.95; }
+    .inset-box { fill: #fcece3; stroke: #e4b195; stroke-width: 1.3; stroke-dasharray: 5,3.5; }
+
+    @media print {
+      .toolbar { display: none; }
+      body { padding: 0; }
+    }
+  </style>
+</head>
+<body class="mode-dark">
+  <div class="toolbar">
+    <div class="switch">
+      <button id="btn-dark" class="active" onclick="setMode('dark')">Dark Target (Camouflaged)</button>
+      <button id="btn-bright" onclick="setMode('bright')">Bright Target</button>
+    </div>
+  </div>
+
+  <div class="canvas">
+    <svg viewBox="0 0 964 302" width="964" height="302" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <!-- Subtle Studio Face Gradients -->
+        <linearGradient id="g-char" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#7a7a7a" />
+          <stop offset="100%" stop-color="#616161" />
+        </linearGradient>
+        <linearGradient id="g-char-side" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#4c4c4c" />
+          <stop offset="100%" stop-color="#353535" />
+        </linearGradient>
+        <linearGradient id="g-char-bot" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#5a5a5a" />
+          <stop offset="100%" stop-color="#444444" />
+        </linearGradient>
+        <linearGradient id="g-kh" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#368ac9" />
+          <stop offset="100%" stop-color="#216ba3" />
+        </linearGradient>
+        <linearGradient id="g-kv" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#e57c2c" />
+          <stop offset="100%" stop-color="#c45811" />
+        </linearGradient>
+        <linearGradient id="g-peak" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#e53935" />
+          <stop offset="100%" stop-color="#b71c1c" />
+        </linearGradient>
+
+        <!-- Output Slab F_disc Calm Suppressed Slate-Blue Gradients -->
+        <linearGradient id="g-out-front" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#73a2bd" />
+          <stop offset="100%" stop-color="#5788a5" />
+        </linearGradient>
+        <linearGradient id="g-out-side" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#456e87" />
+          <stop offset="100%" stop-color="#315266" />
+        </linearGradient>
+        <linearGradient id="g-out-bot" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#517d97" />
+          <stop offset="100%" stop-color="#3d637a" />
+        </linearGradient>
+
+        <filter id="f-sh" x="-25%" y="-25%" width="150%" height="150%">
+          <feGaussianBlur stdDeviation="2.6" />
+        </filter>
+        <filter id="f-badge-sh" x="-15%" y="-20%" width="130%" height="160%">
+          <feDropShadow dx="0" dy="1.5" stdDeviation="1.6" flood-color="#7f1d1d" flood-opacity="0.28" />
+        </filter>
+
+        <marker id="arr-k" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto-start-reverse">
+          <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#1a1a1a" />
+        </marker>
+        <marker id="arr-bl" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto-start-reverse">
+          <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#1d6fa5" />
+        </marker>
+        <marker id="arr-or" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto-start-reverse">
+          <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#c95b12" />
+        </marker>
+        <marker id="arr-rd" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="6.0" markerHeight="6.0" orient="auto-start-reverse">
+          <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#c62828" />
+        </marker>
+      </defs>
+
+      <!-- Tight Unified Sage-Green Academic Canvas -->
+      <rect x="4" y="4" width="956" height="294" rx="4" fill="#e3f0dc" />
+
+      <!-- =============================================================== -->
+      <!-- LEFT PANEL: 100% HONEST SYMMETRIC CC-OD ARCHITECTURE            -->
+      <!-- =============================================================== -->
+      <g id="panel-left">
+        <text x="20" y="28" class="tx-mod">CC-OD</text>
+
+        <!-- 1. Input 3D Tilted Slab F_in (h x w x c_m) -->
+        <text x="76" y="57" class="tx-var">F<tspan dy="3" font-size="9.5" font-style="normal">in</tspan><tspan dy="-3"></tspan></text>
+        <g>
+  <polygon points="26.40,103.20 103.00,77.00 125.40,153.20 51.40,172.20" fill="#1f3026" opacity="0.14" filter="url(#f-sh)" />
+  <polygon points="28.00,90.00 53.00,157.00 49.40,165.20 24.40,98.20" fill="url(#g-char-side)" stroke="#1c1c1c" stroke-width="1.4" stroke-linejoin="round" />
+  <polygon points="53.00,157.00 125.00,138.00 121.40,146.20 49.40,165.20" fill="url(#g-char-bot)" stroke="#1c1c1c" stroke-width="1.4" stroke-linejoin="round" />
+  <line x1="67.40" y1="153.20" x2="63.80" y2="161.40" stroke="#1c1c1c" stroke-width="0.85" stroke-opacity="0.6" />
+  <line x1="81.80" y1="149.40" x2="78.20" y2="157.60" stroke="#1c1c1c" stroke-width="0.85" stroke-opacity="0.6" />
+  <line x1="96.20" y1="145.60" x2="92.60" y2="153.80" stroke="#1c1c1c" stroke-width="0.85" stroke-opacity="0.6" />
+  <line x1="110.60" y1="141.80" x2="107.00" y2="150.00" stroke="#1c1c1c" stroke-width="0.85" stroke-opacity="0.6" />
+  <polygon points="28.00,90.00 42.40,86.20 47.40,99.60 33.00,103.40" fill="url(#g-char)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="42.40,86.20 56.80,82.40 61.80,95.80 47.40,99.60" fill="url(#g-char)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="56.80,82.40 71.20,78.60 76.20,92.00 61.80,95.80" fill="url(#g-kv)" stroke="#1c1c1c" stroke-width="1.4" stroke-linejoin="round" />
+  <polygon points="71.20,78.60 85.60,74.80 90.60,88.20 76.20,92.00" fill="url(#g-char)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="85.60,74.80 100.00,71.00 105.00,84.40 90.60,88.20" fill="url(#g-char)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="33.00,103.40 47.40,99.60 52.40,113.00 38.00,116.80" fill="url(#g-char)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="47.40,99.60 61.80,95.80 66.80,109.20 52.40,113.00" fill="url(#g-char)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="61.80,95.80 76.20,92.00 81.20,105.40 66.80,109.20" fill="url(#g-kv)" stroke="#1c1c1c" stroke-width="1.4" stroke-linejoin="round" />
+  <polygon points="76.20,92.00 90.60,88.20 95.60,101.60 81.20,105.40" fill="url(#g-char)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="90.60,88.20 105.00,84.40 110.00,97.80 95.60,101.60" fill="url(#g-char)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="38.00,116.80 52.40,113.00 57.40,126.40 43.00,130.20" fill="url(#g-kh)" stroke="#1c1c1c" stroke-width="1.4" stroke-linejoin="round" />
+  <polygon points="52.40,113.00 66.80,109.20 71.80,122.60 57.40,126.40" fill="url(#g-kh)" stroke="#1c1c1c" stroke-width="1.4" stroke-linejoin="round" />
+  <polygon points="66.80,109.20 81.20,105.40 86.20,118.80 71.80,122.60" fill="url(#g-peak)" stroke="#1c1c1c" stroke-width="1.4" stroke-linejoin="round" />
+  <text x="76.50" y="114.00" font-family="Times New Roman, serif" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">0</text>
+  <polygon points="81.20,105.40 95.60,101.60 100.60,115.00 86.20,118.80" fill="url(#g-kh)" stroke="#1c1c1c" stroke-width="1.4" stroke-linejoin="round" />
+  <polygon points="95.60,101.60 110.00,97.80 115.00,111.20 100.60,115.00" fill="url(#g-kh)" stroke="#1c1c1c" stroke-width="1.4" stroke-linejoin="round" />
+  <polygon points="43.00,130.20 57.40,126.40 62.40,139.80 48.00,143.60" fill="url(#g-char)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="57.40,126.40 71.80,122.60 76.80,136.00 62.40,139.80" fill="url(#g-char)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="71.80,122.60 86.20,118.80 91.20,132.20 76.80,136.00" fill="url(#g-kv)" stroke="#1c1c1c" stroke-width="1.4" stroke-linejoin="round" />
+  <polygon points="86.20,118.80 100.60,115.00 105.60,128.40 91.20,132.20" fill="url(#g-char)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="100.60,115.00 115.00,111.20 120.00,124.60 105.60,128.40" fill="url(#g-char)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="48.00,143.60 62.40,139.80 67.40,153.20 53.00,157.00" fill="url(#g-char)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="62.40,139.80 76.80,136.00 81.80,149.40 67.40,153.20" fill="url(#g-char)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="76.80,136.00 91.20,132.20 96.20,145.60 81.80,149.40" fill="url(#g-kv)" stroke="#1c1c1c" stroke-width="1.4" stroke-linejoin="round" />
+  <polygon points="91.20,132.20 105.60,128.40 110.60,141.80 96.20,145.60" fill="url(#g-char)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="105.60,128.40 120.00,124.60 125.00,138.00 110.60,141.80" fill="url(#g-char)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="28.00,90.00 100.00,71.00 125.00,138.00 53.00,157.00" fill="none" stroke="#1c1c1c" stroke-width="1.65" stroke-linejoin="round" />
+</g>
+        <text x="27" y="144" class="tx-dim">h</text>
+        <text x="53" y="185" class="tx-dim">c<tspan dy="3" font-size="9.5">m</tspan><tspan dy="-3"></tspan></text>
+        <text x="103" y="174" class="tx-dim">w</text>
+
+        <!-- 2. Tight 3-Way Fork & Exact Subtraction -->
+        <!-- Center Identity Line F_in -> splits UP and DOWN into the two '-' circles -->
+        <line x1="127" y1="130" x2="306" y2="130" class="arr-ln" />
+        <text x="208" y="118" class="tx-var">F<tspan dy="2.5" font-size="9" font-style="normal">in</tspan><tspan dy="-2.5"></tspan></text>
+        <text x="208" y="142" class="tx-sub">(Identity)</text>
+        <line x1="306" y1="130" x2="306" y2="85" class="arr-ln" marker-end="url(#arr-k)" />
+        <line x1="306" y1="130" x2="306" y2="175" class="arr-ln" marker-end="url(#arr-k)" />
+        <text x="316" y="93" class="tx-sign">+</text>
+        <text x="316" y="167" class="tx-sign">+</text>
+
+        <!-- Upper Branch: DWConv 1x5 (K_H) -> F_H -> '-' -> Δ_H -->
+        <path d="M 143 130 L 143 70 L 162 70" class="arr-ln-bl" marker-end="url(#arr-bl)" />
+        <text x="200" y="46" class="tx-purp">DWConv 1×5 (<tspan font-style="italic" fill="#1d6fa5">K</tspan><tspan dy="2.5" font-size="9" font-style="italic" fill="#1d6fa5">H</tspan><tspan dy="-2.5">)</tspan></text>
+        <g transform="translate(166, 59)">
+  <rect x="0" y="0" width="17" height="21" fill="#cfe5f7" stroke="#1d6fa5" stroke-width="1.2" />
+  <text x="8.5" y="10.5" font-family="Times New Roman, serif" font-size="10.8" font-style="italic" font-weight="700" fill="#111111" text-anchor="middle" dominant-baseline="central">w<tspan dy="2.2" font-size="7.5">1</tspan><tspan dy="-2.2"></tspan></text>
+  <rect x="17" y="0" width="17" height="21" fill="#cfe5f7" stroke="#1d6fa5" stroke-width="1.2" />
+  <text x="25.5" y="10.5" font-family="Times New Roman, serif" font-size="10.8" font-style="italic" font-weight="700" fill="#111111" text-anchor="middle" dominant-baseline="central">w<tspan dy="2.2" font-size="7.5">2</tspan><tspan dy="-2.2"></tspan></text>
+  <rect x="34" y="0" width="17" height="21" fill="#f9c6c6" stroke="#c62828" stroke-width="1.65" />
+  <text x="42.5" y="10.5" font-family="Times New Roman, serif" font-size="11.5" font-weight="700" fill="#c62828" text-anchor="middle" dominant-baseline="central">0</text>
+  <rect x="51" y="0" width="17" height="21" fill="#cfe5f7" stroke="#1d6fa5" stroke-width="1.2" />
+  <text x="59.5" y="10.5" font-family="Times New Roman, serif" font-size="10.8" font-style="italic" font-weight="700" fill="#111111" text-anchor="middle" dominant-baseline="central">w<tspan dy="2.2" font-size="7.5">3</tspan><tspan dy="-2.2"></tspan></text>
+  <rect x="68" y="0" width="17" height="21" fill="#cfe5f7" stroke="#1d6fa5" stroke-width="1.2" />
+  <text x="76.5" y="10.5" font-family="Times New Roman, serif" font-size="10.8" font-style="italic" font-weight="700" fill="#111111" text-anchor="middle" dominant-baseline="central">w<tspan dy="2.2" font-size="7.5">4</tspan><tspan dy="-2.2"></tspan></text>
+</g>
+        <line x1="251" y1="70" x2="291" y2="70" class="arr-ln-bl" marker-end="url(#arr-bl)" />
+        <text x="273" y="56" class="tx-var-bl">F<tspan dy="2.5" font-size="9">H</tspan><tspan dy="-2.5"></tspan></text>
+        <text x="290" y="61" class="tx-sign">−</text>
+
+        <circle cx="306" cy="70" r="11.5" class="op-c" />
+        <text x="306" y="70" font-family="Times New Roman, serif" font-size="15.5" font-weight="700" fill="#111111" text-anchor="middle" dominant-baseline="central">−</text>
+        <path d="M 317.5 70 L 360 70 L 360 113" class="arr-ln-bl" marker-end="url(#arr-bl)" />
+        <text x="340" y="56" class="tx-var-bl"><tspan font-style="normal">Δ</tspan><tspan dy="2.5" font-size="9">H</tspan><tspan dy="-2.5"></tspan></text>
+
+        <!-- Lower Branch: DWConv 5x1 (K_V) -> F_V -> '-' -> Δ_V -->
+        <path d="M 143 130 L 143 190 L 162 190" class="arr-ln-or" marker-end="url(#arr-or)" />
+        <g transform="translate(166, 179)">
+  <rect x="0" y="0" width="17" height="21" fill="#fde1cb" stroke="#c95b12" stroke-width="1.2" />
+  <text x="8.5" y="10.5" font-family="Times New Roman, serif" font-size="10.8" font-style="italic" font-weight="700" fill="#111111" text-anchor="middle" dominant-baseline="central">w<tspan dy="2.2" font-size="7.5">1</tspan><tspan dy="-2.2"></tspan></text>
+  <rect x="17" y="0" width="17" height="21" fill="#fde1cb" stroke="#c95b12" stroke-width="1.2" />
+  <text x="25.5" y="10.5" font-family="Times New Roman, serif" font-size="10.8" font-style="italic" font-weight="700" fill="#111111" text-anchor="middle" dominant-baseline="central">w<tspan dy="2.2" font-size="7.5">2</tspan><tspan dy="-2.2"></tspan></text>
+  <rect x="34" y="0" width="17" height="21" fill="#f9c6c6" stroke="#c62828" stroke-width="1.65" />
+  <text x="42.5" y="10.5" font-family="Times New Roman, serif" font-size="11.5" font-weight="700" fill="#c62828" text-anchor="middle" dominant-baseline="central">0</text>
+  <rect x="51" y="0" width="17" height="21" fill="#fde1cb" stroke="#c95b12" stroke-width="1.2" />
+  <text x="59.5" y="10.5" font-family="Times New Roman, serif" font-size="10.8" font-style="italic" font-weight="700" fill="#111111" text-anchor="middle" dominant-baseline="central">w<tspan dy="2.2" font-size="7.5">3</tspan><tspan dy="-2.2"></tspan></text>
+  <rect x="68" y="0" width="17" height="21" fill="#fde1cb" stroke="#c95b12" stroke-width="1.2" />
+  <text x="76.5" y="10.5" font-family="Times New Roman, serif" font-size="10.8" font-style="italic" font-weight="700" fill="#111111" text-anchor="middle" dominant-baseline="central">w<tspan dy="2.2" font-size="7.5">4</tspan><tspan dy="-2.2"></tspan></text>
+  <text x="90" y="3.5" font-family="Times New Roman, serif" font-size="10" font-weight="700" fill="#c95b12" text-anchor="start" dominant-baseline="central">T</text>
+</g>
+        <text x="200" y="215" class="tx-purp">DWConv 5×1 (<tspan font-style="italic" fill="#c95b12">K</tspan><tspan dy="2.5" font-size="9" font-style="italic" fill="#c95b12">V</tspan><tspan dy="-2.5">)</tspan></text>
+        <line x1="251" y1="190" x2="291" y2="190" class="arr-ln-or" marker-end="url(#arr-or)" />
+        <text x="273" y="205" class="tx-var-or">F<tspan dy="2.5" font-size="9">V</tspan><tspan dy="-2.5"></tspan></text>
+        <text x="290" y="200" class="tx-sign">−</text>
+
+        <circle cx="306" cy="190" r="11.5" class="op-c" />
+        <text x="306" y="190" font-family="Times New Roman, serif" font-size="15.5" font-weight="700" fill="#111111" text-anchor="middle" dominant-baseline="central">−</text>
+        <path d="M 317.5 190 L 360 190 L 360 147" class="arr-ln-or" marker-end="url(#arr-or)" />
+        <text x="340" y="205" class="tx-var-or"><tspan font-style="normal">Δ</tspan><tspan dy="2.5" font-size="9">V</tspan><tspan dy="-2.5"></tspan></text>
+
+        <!-- 3. Orthogonal Product ⊙ -> Crisp ReLU + BN -> Matched 3D Output Slab F_disc -->
+        <circle cx="360" cy="130" r="13" class="op-c-rd" />
+        <text x="360" y="130" font-family="Times New Roman, serif" font-size="16.5" font-weight="700" fill="#c62828" text-anchor="middle" dominant-baseline="central">⊙</text>
+
+        <line x1="373" y1="130" x2="430" y2="130" class="arr-ln-rd" marker-end="url(#arr-rd)" />
+        <text x="400" y="116" class="tx-var-rd">ReLU</text>
+        <text x="400" y="145" class="tx-purp" style="font-size:13.5px;">+ BN</text>
+
+        <!-- 4. Output 3D Tilted Slab F_d (EXACT same h x w x c_m geometry & thickness as F_in!) -->
+        <text x="482" y="57" class="tx-var-rd" style="font-size:15px;"><tspan font-style="italic">F</tspan><tspan dy="3" font-size="9.5" font-style="italic">d</tspan><tspan dy="-3"></tspan></text>
+        <g>
+  <polygon points="432.40,103.20 509.00,77.00 531.40,153.20 457.40,172.20" fill="#1f3026" opacity="0.14" filter="url(#f-sh)" />
+  <polygon points="434.00,90.00 459.00,157.00 455.40,165.20 430.40,98.20" fill="url(#g-out-side)" stroke="#1c1c1c" stroke-width="1.4" stroke-linejoin="round" />
+  <polygon points="459.00,157.00 531.00,138.00 527.40,146.20 455.40,165.20" fill="url(#g-out-bot)" stroke="#1c1c1c" stroke-width="1.4" stroke-linejoin="round" />
+  <line x1="473.40" y1="153.20" x2="469.80" y2="161.40" stroke="#1c1c1c" stroke-width="0.85" stroke-opacity="0.6" />
+  <line x1="487.80" y1="149.40" x2="484.20" y2="157.60" stroke="#1c1c1c" stroke-width="0.85" stroke-opacity="0.6" />
+  <line x1="502.20" y1="145.60" x2="498.60" y2="153.80" stroke="#1c1c1c" stroke-width="0.85" stroke-opacity="0.6" />
+  <line x1="516.60" y1="141.80" x2="513.00" y2="150.00" stroke="#1c1c1c" stroke-width="0.85" stroke-opacity="0.6" />
+  <polygon points="434.00,90.00 448.40,86.20 453.40,99.60 439.00,103.40" fill="url(#g-out-front)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="448.40,86.20 462.80,82.40 467.80,95.80 453.40,99.60" fill="url(#g-out-front)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="462.80,82.40 477.20,78.60 482.20,92.00 467.80,95.80" fill="url(#g-out-front)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="477.20,78.60 491.60,74.80 496.60,88.20 482.20,92.00" fill="url(#g-out-front)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="491.60,74.80 506.00,71.00 511.00,84.40 496.60,88.20" fill="url(#g-out-front)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="439.00,103.40 453.40,99.60 458.40,113.00 444.00,116.80" fill="url(#g-out-front)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="453.40,99.60 467.80,95.80 472.80,109.20 458.40,113.00" fill="url(#g-out-front)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="467.80,95.80 482.20,92.00 487.20,105.40 472.80,109.20" fill="url(#g-out-front)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="482.20,92.00 496.60,88.20 501.60,101.60 487.20,105.40" fill="url(#g-out-front)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="496.60,88.20 511.00,84.40 516.00,97.80 501.60,101.60" fill="url(#g-out-front)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="444.00,116.80 458.40,113.00 463.40,126.40 449.00,130.20" fill="url(#g-out-front)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="458.40,113.00 472.80,109.20 477.80,122.60 463.40,126.40" fill="url(#g-out-front)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="472.80,109.20 487.20,105.40 492.20,118.80 477.80,122.60" fill="url(#g-peak)" stroke="#1c1c1c" stroke-width="1.4" stroke-linejoin="round" />
+  <polygon points="487.20,105.40 501.60,101.60 506.60,115.00 492.20,118.80" fill="url(#g-out-front)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="501.60,101.60 516.00,97.80 521.00,111.20 506.60,115.00" fill="url(#g-out-front)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="449.00,130.20 463.40,126.40 468.40,139.80 454.00,143.60" fill="url(#g-out-front)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="463.40,126.40 477.80,122.60 482.80,136.00 468.40,139.80" fill="url(#g-out-front)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="477.80,122.60 492.20,118.80 497.20,132.20 482.80,136.00" fill="url(#g-out-front)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="492.20,118.80 506.60,115.00 511.60,128.40 497.20,132.20" fill="url(#g-out-front)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="506.60,115.00 521.00,111.20 526.00,124.60 511.60,128.40" fill="url(#g-out-front)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="454.00,143.60 468.40,139.80 473.40,153.20 459.00,157.00" fill="url(#g-out-front)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="468.40,139.80 482.80,136.00 487.80,149.40 473.40,153.20" fill="url(#g-out-front)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="482.80,136.00 497.20,132.20 502.20,145.60 487.80,149.40" fill="url(#g-out-front)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="497.20,132.20 511.60,128.40 516.60,141.80 502.20,145.60" fill="url(#g-out-front)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="511.60,128.40 526.00,124.60 531.00,138.00 516.60,141.80" fill="url(#g-out-front)" stroke="#1c1c1c" stroke-width="1.05" stroke-linejoin="round" />
+  <polygon points="434.00,90.00 506.00,71.00 531.00,138.00 459.00,157.00" fill="none" stroke="#1c1c1c" stroke-width="1.65" stroke-linejoin="round" />
+</g>
+        <text x="433" y="151" class="tx-dim">h</text>
+        <text x="459" y="185" class="tx-dim">c<tspan dy="3" font-size="9.5">m</tspan><tspan dy="-3"></tspan></text>
+        <text x="509" y="174" class="tx-dim">w</text>
+
+        <!-- 5. Closed-Loop Two-Line Formula Anchor (strict IEEE/LaTeX roman vs italic convention) -->
+        <text x="20" y="255" class="tx-foot-m">Convex:  <tspan font-style="italic">w</tspan> = Softmax(<tspan font-style="italic">v</tspan>),  ∑<tspan font-style="italic">w</tspan><tspan dy="2.5" font-size="9" font-style="italic">i</tspan><tspan dy="-2.5"> = 1,  </tspan><tspan font-style="italic">b</tspan> = 0</text>
+        <text x="20" y="278" class="tx-foot-p">Response:  <tspan font-style="italic">R</tspan> = ReLU(Δ<tspan dy="2.5" font-size="9" font-style="italic">H</tspan><tspan dy="-2.5"> ⊙ Δ</tspan><tspan dy="2.5" font-size="9" font-style="italic">V</tspan><tspan dy="-2.5">),   </tspan><tspan font-style="italic">F</tspan><tspan dy="2.5" font-size="9" font-style="italic">d</tspan><tspan dy="-2.5"> = BN(</tspan><tspan font-style="italic">R</tspan>)</text>
+      </g>
+
+      <!-- =============================================================== -->
+      <!-- RIGHT INDEPENDENT WARM PEACH INSET (x=556..950, w=394)          -->
+      <!-- =============================================================== -->
+      <g id="panel-inset">
+        <rect x="556" y="14" width="394" height="274" rx="16" class="inset-box" />
+
+        <!-- Inset Header + Compact Key -->
+        <text x="570" y="34" class="tx-in-hd">Response Anatomy <tspan font-weight="400" font-size="11.5" fill="#4b5563">(<tspan font-style="italic">w</tspan></tspan><tspan dy="2.2" font-size="8" font-weight="400" font-style="italic" fill="#4b5563">i</tspan><tspan dy="-2.2" font-weight="400" fill="#4b5563" font-size="11.5">=0.25)</tspan></text>
+        <rect x="760" y="28.5" width="10.5" height="10.5" fill="#1b5e63" stroke="#1a1a1a" stroke-width="0.8" />
+        <text x="774" y="34" class="tx-in-key">2</text>
+        <rect x="794" y="28.5" width="10.5" height="10.5" fill="#73a9ab" stroke="#1a1a1a" stroke-width="0.8" />
+        <text x="808" y="34" class="tx-in-key">10</text>
+        <rect x="834" y="28.5" width="10.5" height="10.5" fill="#f4faf9" stroke="#1a1a1a" stroke-width="0.8" />
+        <text x="848" y="34" class="tx-in-key">18</text>
+        <rect x="876" y="28.5" width="10.5" height="10.5" fill="none" stroke="#c62828" stroke-width="1.7" />
+        <text x="890" y="34" class="tx-in-key" style="fill:#c62828;">Center</text>
+
+        <!-- Subtle Quadrant Hairlines -->
+        <line x1="570" y1="163" x2="936" y2="163" stroke="#ebbca3" stroke-width="1.0" stroke-dasharray="3,3" />
+        <line x1="753" y1="53" x2="753" y2="274" stroke="#ebbca3" stroke-width="1.0" stroke-dasharray="3,3" />
+
+        <!-- Quadrant (a): Flat Background (clean charcoal upright Δ) -->
+        <g transform="translate(568.0, 64.0)">
+  <rect x="32" y="0" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="40.0" y="8.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="32" y="16" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="40.0" y="24.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="0" y="32" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="8.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="16" y="32" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="24.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="48" y="32" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="56.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="64" y="32" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="72.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="32" y="48" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="40.0" y="56.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="32" y="64" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="40.0" y="72.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="32" y="32" width="16" height="16" fill="#73a9ab" stroke="#c62828" stroke-width="2.0" />
+  <text x="40.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <line x1="0" y1="32" x2="0" y2="48" stroke="#1d6fa5" stroke-width="2.6" />
+  <line x1="80" y1="32" x2="80" y2="48" stroke="#1d6fa5" stroke-width="2.6" />
+  <line x1="32" y1="0" x2="48" y2="0" stroke="#c95b12" stroke-width="2.6" />
+  <line x1="32" y1="80" x2="48" y2="80" stroke="#c95b12" stroke-width="2.6" />
+  <text x="8.0" y="24.0" font-family="Times New Roman, serif" font-size="10.2" font-style="italic" font-weight="700" fill="#1d6fa5" text-anchor="middle" dominant-baseline="central">K<tspan dy="2" font-size="7.2">H</tspan><tspan dy="-2"></tspan></text>
+  <text x="59.2" y="8.0" font-family="Times New Roman, serif" font-size="10.2" font-style="italic" font-weight="700" fill="#c95b12" text-anchor="middle" dominant-baseline="central">K<tspan dy="2" font-size="7.2">V</tspan><tspan dy="-2"></tspan></text>
+</g>
+        <text x="657" y="74" class="tx-q-tit">(a) Flat Bg.</text>
+        <text x="657" y="93" class="tx-q-eq">Δ<tspan dy="2.2" font-size="8" font-style="italic">H</tspan><tspan dy="-2.2">=0, Δ</tspan><tspan dy="2.2" font-size="8" font-style="italic">V</tspan><tspan dy="-2.2">=0</tspan></text>
+        <text x="657" y="111" class="tx-q-prod">0 × 0 = 0</text>
+        <rect x="657" y="122" width="62" height="21" rx="4" fill="#f1ded3" stroke="#cca590" stroke-width="0.95" />
+        <text x="688" y="132.5" class="tx-q-r0"><tspan font-style="italic">R</tspan> = 0</text>
+
+        <!-- Quadrant (b): Road Edge (clean charcoal upright Δ) -->
+        <g transform="translate(764.0, 64.0)">
+  <rect x="32" y="0" width="16" height="16" fill="#f4faf9" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="40.0" y="8.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">18</text>
+  <rect x="32" y="16" width="16" height="16" fill="#f4faf9" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="40.0" y="24.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">18</text>
+  <rect x="0" y="32" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="8.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="16" y="32" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="24.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="48" y="32" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="56.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="64" y="32" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="72.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="32" y="48" width="16" height="16" fill="#f4faf9" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="40.0" y="56.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">18</text>
+  <rect x="32" y="64" width="16" height="16" fill="#f4faf9" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="40.0" y="72.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">18</text>
+  <rect x="32" y="32" width="16" height="16" fill="#f4faf9" stroke="#c62828" stroke-width="2.0" />
+  <text x="40.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">18</text>
+  <line x1="0" y1="32" x2="0" y2="48" stroke="#1d6fa5" stroke-width="2.6" />
+  <line x1="80" y1="32" x2="80" y2="48" stroke="#1d6fa5" stroke-width="2.6" />
+  <line x1="32" y1="0" x2="48" y2="0" stroke="#c95b12" stroke-width="2.6" />
+  <line x1="32" y1="80" x2="48" y2="80" stroke="#c95b12" stroke-width="2.6" />
+</g>
+        <text x="853" y="74" class="tx-q-tit">(b) Road Edge</text>
+        <text x="853" y="93" class="tx-q-eq">Δ<tspan dy="2.2" font-size="8" font-style="italic">H</tspan><tspan dy="-2.2">=+8, Δ</tspan><tspan dy="2.2" font-size="8" font-style="italic">V</tspan><tspan dy="-2.2">=0</tspan></text>
+        <text x="853" y="111" class="tx-q-prod">(+8) × 0 = 0</text>
+        <rect x="853" y="122" width="62" height="21" rx="4" fill="#f1ded3" stroke="#cca590" stroke-width="0.95" />
+        <text x="884" y="132.5" class="tx-q-r0"><tspan font-style="italic">R</tspan> = 0</text>
+
+        <!-- Quadrant (c): Saddle Noise (clean charcoal upright Δ) -->
+        <g transform="translate(568.0, 181.0)">
+  <rect x="32" y="0" width="16" height="16" fill="#f4faf9" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="40.0" y="8.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">18</text>
+  <rect x="32" y="16" width="16" height="16" fill="#f4faf9" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="40.0" y="24.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">18</text>
+  <rect x="0" y="32" width="16" height="16" fill="#1b5e63" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="8.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect x="16" y="32" width="16" height="16" fill="#1b5e63" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="24.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect x="48" y="32" width="16" height="16" fill="#1b5e63" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="56.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect x="64" y="32" width="16" height="16" fill="#1b5e63" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="72.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">2</text>
+  <rect x="32" y="48" width="16" height="16" fill="#f4faf9" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="40.0" y="56.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">18</text>
+  <rect x="32" y="64" width="16" height="16" fill="#f4faf9" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="40.0" y="72.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">18</text>
+  <rect x="32" y="32" width="16" height="16" fill="#73a9ab" stroke="#c62828" stroke-width="2.0" />
+  <text x="40.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <line x1="0" y1="32" x2="0" y2="48" stroke="#1d6fa5" stroke-width="2.6" />
+  <line x1="80" y1="32" x2="80" y2="48" stroke="#1d6fa5" stroke-width="2.6" />
+  <line x1="32" y1="0" x2="48" y2="0" stroke="#c95b12" stroke-width="2.6" />
+  <line x1="32" y1="80" x2="48" y2="80" stroke="#c95b12" stroke-width="2.6" />
+</g>
+        <text x="657" y="191" class="tx-q-tit">(c) Saddle</text>
+        <text x="657" y="210" class="tx-q-eq">Δ<tspan dy="2.2" font-size="8" font-style="italic">H</tspan><tspan dy="-2.2">=+8, Δ</tspan><tspan dy="2.2" font-size="8" font-style="italic">V</tspan><tspan dy="-2.2">=−8</tspan></text>
+        <text x="657" y="228" class="tx-q-prod">ReLU(−64)</text>
+        <rect x="657" y="239" width="62" height="21" rx="4" fill="#f1ded3" stroke="#cca590" stroke-width="0.95" />
+        <text x="688" y="249.5" class="tx-q-r0"><tspan font-style="italic">R</tspan> = 0</text>
+
+        <!-- Quadrant (d): Dark / Bright Camouflaged Target (upright Δ, bold crimson highlight) -->
+        <g class="dark-only">
+          <g transform="translate(764.0, 181.0)">
+  <rect x="32" y="0" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="40.0" y="8.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="32" y="16" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="40.0" y="24.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="0" y="32" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="8.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="16" y="32" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="24.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="48" y="32" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="56.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="64" y="32" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="72.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="32" y="48" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="40.0" y="56.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="32" y="64" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="40.0" y="72.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="32" y="32" width="16" height="16" fill="#1b5e63" stroke="#c62828" stroke-width="2.0" />
+  <text x="40.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">2</text>
+  <line x1="0" y1="32" x2="0" y2="48" stroke="#1d6fa5" stroke-width="2.6" />
+  <line x1="80" y1="32" x2="80" y2="48" stroke="#1d6fa5" stroke-width="2.6" />
+  <line x1="32" y1="0" x2="48" y2="0" stroke="#c95b12" stroke-width="2.6" />
+  <line x1="32" y1="80" x2="48" y2="80" stroke="#c95b12" stroke-width="2.6" />
+</g>
+          <text x="853" y="191" class="tx-q-hi">(d) Dark Target</text>
+          <text x="853" y="210" class="tx-q-eq" style="fill:#991b1b;font-weight:700;">Δ<tspan dy="2.2" font-size="8" font-style="italic">H</tspan><tspan dy="-2.2">=−8, Δ</tspan><tspan dy="2.2" font-size="8" font-style="italic">V</tspan><tspan dy="-2.2">=−8</tspan></text>
+          <text x="853" y="228" class="tx-q-prod" style="fill:#991b1b;font-weight:700;">(−8)×(−8) = +64</text>
+        </g>
+        <g class="bright-only">
+          <g transform="translate(764.0, 181.0)">
+  <rect x="32" y="0" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="40.0" y="8.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="32" y="16" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="40.0" y="24.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="0" y="32" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="8.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="16" y="32" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="24.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="48" y="32" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="56.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="64" y="32" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="72.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="32" y="48" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="40.0" y="56.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="32" y="64" width="16" height="16" fill="#73a9ab" stroke="#2e5c5f" stroke-width="0.95" />
+  <text x="40.0" y="72.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">10</text>
+  <rect x="32" y="32" width="16" height="16" fill="#f4faf9" stroke="#c62828" stroke-width="2.0" />
+  <text x="40.0" y="40.0" font-family="Times New Roman, serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central">18</text>
+  <line x1="0" y1="32" x2="0" y2="48" stroke="#1d6fa5" stroke-width="2.6" />
+  <line x1="80" y1="32" x2="80" y2="48" stroke="#1d6fa5" stroke-width="2.6" />
+  <line x1="32" y1="0" x2="48" y2="0" stroke="#c95b12" stroke-width="2.6" />
+  <line x1="32" y1="80" x2="48" y2="80" stroke="#c95b12" stroke-width="2.6" />
+</g>
+          <text x="853" y="191" class="tx-q-hi">(d) Bright Target</text>
+          <text x="853" y="210" class="tx-q-eq" style="fill:#991b1b;font-weight:700;">Δ<tspan dy="2.2" font-size="8" font-style="italic">H</tspan><tspan dy="-2.2">=+8, Δ</tspan><tspan dy="2.2" font-size="8" font-style="italic">V</tspan><tspan dy="-2.2">=+8</tspan></text>
+          <text x="853" y="228" class="tx-q-prod" style="fill:#991b1b;font-weight:700;">(+8)×(+8) = +64</text>
+        </g>
+        <rect x="853" y="239" width="76" height="22" rx="4.5" fill="url(#g-peak)" stroke="#7f1d1d" stroke-width="1.1" filter="url(#f-badge-sh)" />
+        <text x="891" y="250" class="tx-q-r1"><tspan font-style="italic">R</tspan> = +64</text>
+      </g>
+    </svg>
+  </div>
+
+  <script>
+    function setMode(mode) {
+      document.body.className = 'mode-' + mode;
+      document.getElementById('btn-dark').className = mode === 'dark' ? 'active' : '';
+      document.getElementById('btn-bright').className = mode === 'bright' ? 'active' : '';
+    }
+  </script>
+</body>
+</html>

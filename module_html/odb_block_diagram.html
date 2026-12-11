@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ODB-Block V2.1 Architecture Diagram</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #ffffff;
+      color: #1f2937;
+      font-family: "Times New Roman", Times, Georgia, "Songti SC", serif;
+      padding: 24px 20px 36px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .toolbar {
+      width: 100%;
+      max-width: 1180px;
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 14px;
+    }
+    .switch {
+      display: inline-flex;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+    }
+    .switch button {
+      border: none;
+      background: #ffffff;
+      color: #4b5563;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .switch button.active {
+      background: #1f2937;
+      color: #ffffff;
+    }
+    .canvas {
+      width: 100%;
+      max-width: 1180px;
+      overflow-x: auto;
+      display: flex;
+      justify-content: center;
+    }
+    svg {
+      max-width: 100%;
+      height: auto;
+      display: block;
+    }
+    body.mode-train .deploy-only { display: none; }
+    body.mode-deploy .train-only { display: none; }
+
+    .tx {
+      font-family: "Times New Roman", Times, Georgia, serif;
+      font-size: 14px;
+      fill: #1f2937;
+      text-anchor: middle;
+      dominant-baseline: central;
+    }
+    .tx-sm {
+      font-family: "Times New Roman", Times, Georgia, serif;
+      font-size: 12.5px;
+      fill: #1f2937;
+      text-anchor: middle;
+      dominant-baseline: central;
+    }
+    .tx-xs {
+      font-family: "Times New Roman", Times, Georgia, serif;
+      font-size: 11.5px;
+      fill: #4b5563;
+      text-anchor: middle;
+      dominant-baseline: central;
+    }
+    .tx-it {
+      font-family: "Times New Roman", Times, Georgia, serif;
+      font-size: 13px;
+      font-style: italic;
+      fill: #1f2937;
+      text-anchor: middle;
+      dominant-baseline: central;
+    }
+    .tx-it-l {
+      font-family: "Times New Roman", Times, Georgia, serif;
+      font-size: 12px;
+      font-style: italic;
+      fill: #1f2937;
+      text-anchor: start;
+      dominant-baseline: central;
+    }
+    .tx-rep {
+      font-family: "Times New Roman", Times, Georgia, serif;
+      font-size: 10.5px;
+      font-style: italic;
+      fill: #7f1d1d;
+      text-anchor: start;
+      dominant-baseline: central;
+    }
+    .tx-title {
+      font-family: "Times New Roman", Times, Georgia, serif;
+      font-size: 15px;
+      fill: #1f2937;
+      text-anchor: end;
+      dominant-baseline: central;
+    }
+    .tx-title-c {
+      font-family: "Times New Roman", Times, Georgia, serif;
+      font-size: 15px;
+      fill: #1f2937;
+      text-anchor: middle;
+      dominant-baseline: central;
+    }
+    .tx-op {
+      font-family: "Times New Roman", Times, Georgia, serif;
+      font-size: 15px;
+      fill: #1f2937;
+      text-anchor: middle;
+      dominant-baseline: central;
+    }
+    .box-gray { fill: #f2f2f2; stroke: #262626; stroke-width: 1.4; }
+    .box-peach { fill: #fbece5; stroke: #262626; stroke-width: 1.4; }
+    .box-lav { fill: #f0eaf6; stroke: #262626; stroke-width: 1.4; }
+    .box-blue { fill: #eaf2fa; stroke: #262626; stroke-width: 1.4; }
+    .box-deploy { fill: #f7eef2; stroke: #262626; stroke-width: 1.6; }
+    .cell-w { fill: #ffffff; stroke: #525252; stroke-width: 1.0; }
+    .cell-z { fill: #f8d8cc; stroke: #7f1d1d; stroke-width: 1.1; }
+    .tx-cell {
+      font-family: "Times New Roman", Times, Georgia, serif;
+      font-size: 10.5px;
+      font-style: italic;
+      fill: #1f2937;
+      text-anchor: middle;
+      dominant-baseline: central;
+    }
+    .tx-cell-z {
+      font-family: "Times New Roman", Times, Georgia, serif;
+      font-size: 11px;
+      font-weight: 700;
+      fill: #7f1d1d;
+      text-anchor: middle;
+      dominant-baseline: central;
+    }
+    .line { fill: none; stroke: #262626; stroke-width: 1.3; }
+    .dash-outer { fill: none; stroke: #8c8c8c; stroke-width: 1.2; stroke-dasharray: 5,3.5; }
+    .dash-inner { fill: none; stroke: #b0b0b0; stroke-width: 1.1; stroke-dasharray: 3.5,3; }
+    .op-circ { fill: #ffffff; stroke: #262626; stroke-width: 1.4; }
+
+    @media print {
+      .toolbar { display: none; }
+      body { padding: 0; }
+    }
+  </style>
+</head>
+<body class="mode-train">
+  <div class="toolbar">
+    <div class="switch">
+      <button id="btn-train" class="active" onclick="setMode('train')">Train</button>
+      <button id="btn-deploy" onclick="setMode('deploy')">Deploy (Fold)</button>
+    </div>
+  </div>
+
+  <div class="canvas">
+    <svg viewBox="0 0 1180 684" width="1180" height="684" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+          <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#262626" />
+        </marker>
+      </defs>
+
+      <!-- ========================================================= -->
+      <!-- PANEL 1: ODB-Block Overview (Replaces 2nd BasicBlock)     -->
+      <!-- ========================================================= -->
+      <g id="panel-odb">
+        <!-- Input -->
+        <rect x="104" y="24" width="104" height="36" rx="7" class="box-gray" />
+        <text x="156" y="42" class="tx">Input (<tspan font-style="italic">X</tspan>)</text>
+        <line x1="156" y1="60" x2="156" y2="90" class="line" marker-end="url(#arr)" />
+        <text x="170" y="75" class="tx-it">C</text>
+
+        <!-- Residual Identity Shortcut -->
+        <path d="M 104 42 L 28 42 L 28 516 L 141 516" class="line" marker-end="url(#arr)" />
+        <text x="16" y="280" class="tx-it">C</text>
+
+        <!-- Shared Bottleneck Reduction -->
+        <rect x="64" y="92" width="184" height="42" rx="7" class="box-gray" />
+        <text x="156" y="106" class="tx-sm">Conv 1×1 (<tspan font-style="italic">C</tspan>→<tspan font-style="italic">C</tspan><tspan dy="3" font-size="9" font-style="italic">m</tspan><tspan dy="-3">)</tspan></text>
+        <text x="156" y="123" class="tx-xs train-only">+ BN + ReLU</text>
+        <text x="156" y="123" class="tx-xs deploy-only">Fused + ReLU</text>
+
+        <!-- Fork to CC-OD & Fast-BA -->
+        <line x1="156" y1="134" x2="156" y2="160" class="line" />
+        <text x="166" y="147" class="tx-it-l">U (C<tspan dy="3" font-size="8.5">m</tspan><tspan dy="-3"> = rC)</tspan></text>
+        <path d="M 156 160 L 96 160 L 96 196" class="line" marker-end="url(#arr)" />
+        <path d="M 156 160 L 216 160 L 216 196" class="line" marker-end="url(#arr)" />
+
+        <!-- Branch A: CC-OD -->
+        <rect x="48" y="198" width="96" height="46" rx="7" class="box-lav" />
+        <text x="96" y="214" class="tx">CC-OD</text>
+        <text x="96" y="232" class="tx-xs">Discrepancy</text>
+
+        <line x1="96" y1="244" x2="96" y2="274" class="line" marker-end="url(#arr)" />
+        <text x="71" y="259" class="tx-it" style="font-size:11.5px;">F<tspan dy="3" font-size="8">disc</tspan><tspan dy="-3"></tspan></text>
+
+        <!-- Learnable Channel Scale alpha -->
+        <rect x="64" y="276" width="64" height="28" rx="14" class="box-peach" />
+        <text x="96" y="290" class="tx-it" style="font-size:12.5px;">× α</text>
+
+        <path d="M 96 304 L 96 342 L 141 342" class="line" marker-end="url(#arr)" />
+
+        <!-- Branch B: Fast-BA -->
+        <rect x="168" y="198" width="96" height="46" rx="7" class="box-blue" />
+        <text x="216" y="214" class="tx">Fast-BA</text>
+        <text x="216" y="232" class="tx-xs">Blob Synergy</text>
+
+        <path d="M 216 244 L 216 342 L 171 342" class="line" marker-end="url(#arr)" />
+        <text x="241" y="290" class="tx-it" style="font-size:11.5px;">F<tspan dy="3" font-size="8">blob</tspan><tspan dy="-3"></tspan></text>
+
+        <!-- Dual-Branch Synergistic Add -->
+        <circle cx="156" cy="342" r="13" class="op-circ" />
+        <text x="156" y="342" class="tx-op">+</text>
+        <line x1="156" y1="355" x2="156" y2="392" class="line" marker-end="url(#arr)" />
+        <text x="166" y="373" class="tx-it-l">U<tspan dy="3" font-size="8.5">out</tspan><tspan dy="-3"> (C</tspan><tspan dy="3" font-size="8.5">m</tspan><tspan dy="-3">)</tspan></text>
+
+        <!-- Bottleneck Expansion -->
+        <rect x="64" y="394" width="184" height="42" rx="7" class="box-gray" />
+        <text x="156" y="408" class="tx-sm">Conv 1×1 (<tspan font-style="italic">C</tspan><tspan dy="3" font-size="9" font-style="italic">m</tspan><tspan dy="-3">→</tspan><tspan font-style="italic">C</tspan>)</text>
+        <text x="156" y="425" class="tx-xs train-only">+ BN</text>
+        <text x="156" y="425" class="tx-xs deploy-only">Fused</text>
+
+        <line x1="156" y1="436" x2="156" y2="501" class="line" marker-end="url(#arr)" />
+        <text x="170" y="468" class="tx-it">C</text>
+
+        <!-- Residual Add -->
+        <circle cx="156" cy="516" r="13" class="op-circ" />
+        <text x="156" y="516" class="tx-op">+</text>
+        <line x1="156" y1="529" x2="156" y2="552" class="line" marker-end="url(#arr)" />
+
+        <!-- Output Activation -->
+        <rect x="104" y="554" width="104" height="32" rx="7" class="box-peach" />
+        <text x="156" y="570" class="tx">ReLU</text>
+        <line x1="156" y1="586" x2="156" y2="614" class="line" marker-end="url(#arr)" />
+        <text x="170" y="600" class="tx-it">C</text>
+
+        <!-- Output -->
+        <rect x="104" y="616" width="104" height="36" rx="7" class="box-gray" />
+        <text x="156" y="634" class="tx">Output (<tspan font-style="italic">Y</tspan>)</text>
+
+        <!-- Panel 1 Caption -->
+        <text x="156" y="670" class="tx-title-c">ODB-Block</text>
+      </g>
+
+      <!-- ========================================================= -->
+      <!-- PANEL 2: CC-OD (Convex-Constrained Orthogonal Discrepancy)-->
+      <!-- ========================================================= -->
+      <g id="panel-ccod">
+        <rect x="282" y="10" width="476" height="658" rx="16" class="dash-outer" />
+
+        <!-- Input U -->
+        <rect x="466" y="24" width="108" height="36" rx="7" class="box-gray" />
+        <text x="520" y="42" class="tx">Input (<tspan font-style="italic">U</tspan>)</text>
+
+        <!-- 3-Way Fork: Left (Horizontal), Center (Identity U), Right (Vertical) -->
+        <line x1="520" y1="60" x2="520" y2="78" class="line" />
+        <path d="M 520 78 L 394 78 L 394 102" class="line" marker-end="url(#arr)" />
+        <path d="M 520 78 L 646 78 L 646 102" class="line" marker-end="url(#arr)" />
+
+        <!-- Center Direct U Tap to Both Subtractions -->
+        <line x1="520" y1="78" x2="520" y2="398" class="line" />
+        <text x="532" y="232" class="tx-it">U</text>
+        <line x1="520" y1="398" x2="408" y2="398" class="line" marker-end="url(#arr)" />
+        <line x1="520" y1="398" x2="632" y2="398" class="line" marker-end="url(#arr)" />
+        <text x="418" y="387" class="tx-xs">+</text>
+        <text x="622" y="387" class="tx-xs">+</text>
+
+        <!-- ===== Left Inner Box: Horizontal Background Predictor ===== -->
+        <rect x="298" y="104" width="192" height="250" rx="14" class="dash-inner" />
+        <text x="394" y="120" class="tx-xs" style="font-style:italic;">Horizontal Predictor</text>
+
+        <!-- Train H -->
+        <g class="train-only">
+
+          <rect x="314" y="134" width="160" height="42" rx="7" class="box-lav" />
+          <text x="394" y="148" class="tx-sm"><tspan font-style="italic">w</tspan><tspan dy="3" font-size="8.5" font-style="italic">H</tspan><tspan dy="-3"> = Softmax(</tspan><tspan font-style="italic">v</tspan><tspan dy="3" font-size="8.5" font-style="italic">H</tspan><tspan dy="-3">)</tspan></text>
+          <text x="394" y="165" class="tx-xs">∑ <tspan font-style="italic">w</tspan><tspan dy="2.5" font-size="8" font-style="italic">i</tspan><tspan dy="-2.5"> = 1, </tspan><tspan font-style="italic">w</tspan><tspan dy="2.5" font-size="8" font-style="italic">i</tspan><tspan dy="-2.5"> &gt; 0</tspan></text>
+
+          <line x1="394" y1="176" x2="394" y2="196" class="line" marker-end="url(#arr)" />
+
+          <!-- Zero-Center 1x5 Kernel Strip -->
+          <rect x="314" y="198" width="160" height="50" rx="7" class="box-peach" />
+          <text x="394" y="210" class="tx-xs" style="fill:#1f2937;">Zero-Center <tspan font-style="italic">K</tspan><tspan dy="2.5" font-size="8" font-style="italic">H</tspan><tspan dy="-2.5"> (1×5)</tspan></text>
+          <rect x="324" y="220" width="28" height="20" class="cell-w" />
+          <rect x="352" y="220" width="28" height="20" class="cell-w" />
+          <rect x="380" y="220" width="28" height="20" class="cell-z" />
+          <rect x="408" y="220" width="28" height="20" class="cell-w" />
+          <rect x="436" y="220" width="28" height="20" class="cell-w" />
+          <text x="338" y="230" class="tx-cell">w<tspan dy="2.5" font-size="7.5">1</tspan><tspan dy="-2.5"></tspan></text>
+          <text x="366" y="230" class="tx-cell">w<tspan dy="2.5" font-size="7.5">2</tspan><tspan dy="-2.5"></tspan></text>
+          <text x="394" y="230" class="tx-cell-z">0</text>
+          <text x="422" y="230" class="tx-cell">w<tspan dy="2.5" font-size="7.5">3</tspan><tspan dy="-2.5"></tspan></text>
+          <text x="450" y="230" class="tx-cell">w<tspan dy="2.5" font-size="7.5">4</tspan><tspan dy="-2.5"></tspan></text>
+
+          <line x1="394" y1="248" x2="394" y2="268" class="line" marker-end="url(#arr)" />
+
+          <rect x="314" y="270" width="160" height="44" rx="7" class="box-lav" />
+          <text x="394" y="285" class="tx-sm">DWConv 1×5</text>
+          <text x="394" y="302" class="tx-xs">bias = 0, no BN</text>
+
+          <line x1="394" y1="314" x2="394" y2="384" class="line" marker-end="url(#arr)" />
+          <text x="402" y="336" class="tx-rep">→ DWConv 1×5</text>
+        </g>
+
+        <!-- Deploy H -->
+        <g class="deploy-only">
+          <line x1="394" y1="132" x2="394" y2="184" class="line" marker-end="url(#arr)" />
+          <rect x="310" y="186" width="168" height="84" rx="7" class="box-deploy" />
+          <text x="394" y="205" class="tx-sm">Static DWConv 1×5</text>
+          <text x="394" y="223" class="tx-xs">Folded <tspan font-style="italic">K</tspan><tspan dy="2.5" font-size="8" font-style="italic">H</tspan><tspan dy="-2.5"> (bias = 0)</tspan></text>
+          <rect x="324" y="236" width="28" height="20" class="cell-w" />
+          <rect x="352" y="236" width="28" height="20" class="cell-w" />
+          <rect x="380" y="236" width="28" height="20" class="cell-z" />
+          <rect x="408" y="236" width="28" height="20" class="cell-w" />
+          <rect x="436" y="236" width="28" height="20" class="cell-w" />
+          <text x="338" y="246" class="tx-cell">w<tspan dy="2.5" font-size="7.5">1</tspan><tspan dy="-2.5"></tspan></text>
+          <text x="366" y="246" class="tx-cell">w<tspan dy="2.5" font-size="7.5">2</tspan><tspan dy="-2.5"></tspan></text>
+          <text x="394" y="246" class="tx-cell-z">0</text>
+          <text x="422" y="246" class="tx-cell">w<tspan dy="2.5" font-size="7.5">3</tspan><tspan dy="-2.5"></tspan></text>
+          <text x="450" y="246" class="tx-cell">w<tspan dy="2.5" font-size="7.5">4</tspan><tspan dy="-2.5"></tspan></text>
+          <line x1="394" y1="270" x2="394" y2="384" class="line" marker-end="url(#arr)" />
+        </g>
+
+        <text x="372" y="368" class="tx-it" style="font-size:12px;">U<tspan dy="3" font-size="8.5">H</tspan><tspan dy="-3"></tspan></text>
+        <text x="380" y="381" class="tx-xs">−</text>
+
+        <!-- ===== Right Inner Box: Vertical Background Predictor ===== -->
+        <rect x="550" y="104" width="192" height="250" rx="14" class="dash-inner" />
+        <text x="646" y="120" class="tx-xs" style="font-style:italic;">Vertical Predictor</text>
+
+        <!-- Train V -->
+        <g class="train-only">
+
+          <rect x="566" y="134" width="160" height="42" rx="7" class="box-lav" />
+          <text x="646" y="148" class="tx-sm"><tspan font-style="italic">w</tspan><tspan dy="3" font-size="8.5" font-style="italic">V</tspan><tspan dy="-3"> = Softmax(</tspan><tspan font-style="italic">v</tspan><tspan dy="3" font-size="8.5" font-style="italic">V</tspan><tspan dy="-3">)</tspan></text>
+          <text x="646" y="165" class="tx-xs">∑ <tspan font-style="italic">w</tspan><tspan dy="2.5" font-size="8" font-style="italic">i</tspan><tspan dy="-2.5"> = 1, </tspan><tspan font-style="italic">w</tspan><tspan dy="2.5" font-size="8" font-style="italic">i</tspan><tspan dy="-2.5"> &gt; 0</tspan></text>
+
+          <line x1="646" y1="176" x2="646" y2="196" class="line" marker-end="url(#arr)" />
+
+          <!-- Zero-Center 5x1 Kernel Strip -->
+          <rect x="566" y="198" width="160" height="50" rx="7" class="box-peach" />
+          <text x="646" y="210" class="tx-xs" style="fill:#1f2937;">Zero-Center <tspan font-style="italic">K</tspan><tspan dy="2.5" font-size="8" font-style="italic">V</tspan><tspan dy="-2.5"> (5×1)</tspan></text>
+          <rect x="573" y="220" width="27" height="20" class="cell-w" />
+          <rect x="600" y="220" width="27" height="20" class="cell-w" />
+          <rect x="627" y="220" width="27" height="20" class="cell-z" />
+          <rect x="654" y="220" width="27" height="20" class="cell-w" />
+          <rect x="681" y="220" width="27" height="20" class="cell-w" />
+          <text x="586.5" y="230" class="tx-cell">w<tspan dy="2.5" font-size="7.5">1</tspan><tspan dy="-2.5"></tspan></text>
+          <text x="613.5" y="230" class="tx-cell">w<tspan dy="2.5" font-size="7.5">2</tspan><tspan dy="-2.5"></tspan></text>
+          <text x="640.5" y="230" class="tx-cell-z">0</text>
+          <text x="667.5" y="230" class="tx-cell">w<tspan dy="2.5" font-size="7.5">3</tspan><tspan dy="-2.5"></tspan></text>
+          <text x="694.5" y="230" class="tx-cell">w<tspan dy="2.5" font-size="7.5">4</tspan><tspan dy="-2.5"></tspan></text>
+          <text x="716" y="224" class="tx-xs" style="font-size:9.5px;fill:#1f2937;">T</text>
+
+          <line x1="646" y1="248" x2="646" y2="268" class="line" marker-end="url(#arr)" />
+
+          <rect x="566" y="270" width="160" height="44" rx="7" class="box-lav" />
+          <text x="646" y="285" class="tx-sm">DWConv 5×1</text>
+          <text x="646" y="302" class="tx-xs">bias = 0, no BN</text>
+
+          <line x1="646" y1="314" x2="646" y2="384" class="line" marker-end="url(#arr)" />
+          <text x="654" y="336" class="tx-rep">→ DWConv 5×1</text>
+        </g>
+
+        <!-- Deploy V -->
+        <g class="deploy-only">
+          <line x1="646" y1="132" x2="646" y2="184" class="line" marker-end="url(#arr)" />
+          <rect x="562" y="186" width="168" height="84" rx="7" class="box-deploy" />
+          <text x="646" y="205" class="tx-sm">Static DWConv 5×1</text>
+          <text x="646" y="223" class="tx-xs">Folded <tspan font-style="italic">K</tspan><tspan dy="2.5" font-size="8" font-style="italic">V</tspan><tspan dy="-2.5"> (bias = 0)</tspan></text>
+          <rect x="573" y="236" width="27" height="20" class="cell-w" />
+          <rect x="600" y="236" width="27" height="20" class="cell-w" />
+          <rect x="627" y="236" width="27" height="20" class="cell-z" />
+          <rect x="654" y="236" width="27" height="20" class="cell-w" />
+          <rect x="681" y="236" width="27" height="20" class="cell-w" />
+          <text x="586.5" y="246" class="tx-cell">w<tspan dy="2.5" font-size="7.5">1</tspan><tspan dy="-2.5"></tspan></text>
+          <text x="613.5" y="246" class="tx-cell">w<tspan dy="2.5" font-size="7.5">2</tspan><tspan dy="-2.5"></tspan></text>
+          <text x="640.5" y="246" class="tx-cell-z">0</text>
+          <text x="667.5" y="246" class="tx-cell">w<tspan dy="2.5" font-size="7.5">3</tspan><tspan dy="-2.5"></tspan></text>
+          <text x="694.5" y="246" class="tx-cell">w<tspan dy="2.5" font-size="7.5">4</tspan><tspan dy="-2.5"></tspan></text>
+          <text x="716" y="240" class="tx-xs" style="font-size:9.5px;fill:#1f2937;">T</text>
+          <line x1="646" y1="270" x2="646" y2="384" class="line" marker-end="url(#arr)" />
+        </g>
+
+        <text x="668" y="368" class="tx-it" style="font-size:12px;">U<tspan dy="3" font-size="8.5">V</tspan><tspan dy="-3"></tspan></text>
+        <text x="660" y="381" class="tx-xs">−</text>
+
+        <!-- Horizontal & Vertical Discrepancy Subtractions -->
+        <circle cx="394" cy="398" r="12" class="op-circ" />
+        <text x="394" y="398" class="tx-op">−</text>
+
+        <circle cx="646" cy="398" r="12" class="op-circ" />
+        <text x="646" y="398" class="tx-op">−</text>
+
+        <!-- Orthogonal Product Interaction -->
+        <path d="M 394 410 L 394 462 L 505 462" class="line" marker-end="url(#arr)" />
+        <path d="M 646 410 L 646 462 L 535 462" class="line" marker-end="url(#arr)" />
+        <text x="444" y="448" class="tx-it" style="font-size:11.5px;">Δ<tspan dy="3" font-size="8">H</tspan><tspan dy="-3"> = U − U</tspan><tspan dy="3" font-size="8">H</tspan><tspan dy="-3"></tspan></text>
+        <text x="596" y="448" class="tx-it" style="font-size:11.5px;">Δ<tspan dy="3" font-size="8">V</tspan><tspan dy="-3"> = U − U</tspan><tspan dy="3" font-size="8">V</tspan><tspan dy="-3"></tspan></text>
+
+        <circle cx="520" cy="462" r="13" class="op-circ" />
+        <text x="520" y="462" class="tx-op">×</text>
+        <line x1="520" y1="475" x2="520" y2="496" class="line" marker-end="url(#arr)" />
+
+        <!-- ReLU Zero-Point Guard -->
+        <rect x="434" y="498" width="172" height="34" rx="7" class="box-peach" />
+        <text x="520" y="515" class="tx-sm">ReLU (Zero-Point Guard)</text>
+        <line x1="520" y1="532" x2="520" y2="552" class="line" marker-end="url(#arr)" />
+
+        <!-- FP32-Safe BatchNorm -->
+        <rect x="454" y="554" width="132" height="32" rx="7" class="box-gray" />
+        <text x="520" y="570" class="tx-sm">BN (FP32-Safe)</text>
+        <line x1="520" y1="586" x2="520" y2="614" class="line" marker-end="url(#arr)" />
+
+        <!-- Output F_disc -->
+        <rect x="458" y="616" width="124" height="36" rx="7" class="box-gray" />
+        <text x="520" y="634" class="tx">Output (<tspan font-style="italic">F</tspan><tspan dy="3" font-size="9" font-style="italic">disc</tspan><tspan dy="-3">)</tspan></text>
+
+        <!-- Module Name -->
+        <text x="742" y="642" class="tx-title">CC-OD</text>
+      </g>
+
+      <!-- ========================================================= -->
+      <!-- PANEL 3: Fast-BA (Dual-Pool Blob Synergy)                 -->
+      <!-- ========================================================= -->
+      <g id="panel-fastba">
+        <rect x="776" y="10" width="392" height="658" rx="16" class="dash-outer" />
+
+        <!-- Input U -->
+        <rect x="940" y="24" width="108" height="36" rx="7" class="box-gray" />
+        <text x="994" y="42" class="tx">Input (<tspan font-style="italic">U</tspan>)</text>
+
+        <!-- Multiplicative Gate Skip -->
+        <path d="M 940 42 L 798 42 L 798 564 L 979 564" class="line" marker-end="url(#arr)" />
+        <text x="812" y="302" class="tx-it">U</text>
+
+        <!-- Fork to AvgPool & MaxPool -->
+        <path d="M 994 60 L 994 80 L 910 80 L 910 102" class="line" marker-end="url(#arr)" />
+        <path d="M 994 80 L 1078 80 L 1078 102" class="line" marker-end="url(#arr)" />
+
+        <!-- AvgPool 3x3 -->
+        <rect x="842" y="104" width="136" height="44" rx="7" class="box-blue" />
+        <text x="910" y="119" class="tx-sm">AvgPool 3×3</text>
+        <text x="910" y="136" class="tx-xs">s=1, p=1</text>
+
+        <!-- MaxPool 3x3 -->
+        <rect x="1010" y="104" width="136" height="44" rx="7" class="box-blue" />
+        <text x="1078" y="119" class="tx-sm">MaxPool 3×3</text>
+        <text x="1078" y="136" class="tx-xs">s=1, p=1</text>
+
+        <!-- Pool Fusion Add -->
+        <path d="M 910 148 L 910 186 L 980 186" class="line" marker-end="url(#arr)" />
+        <path d="M 1078 148 L 1078 186 L 1008 186" class="line" marker-end="url(#arr)" />
+
+        <circle cx="994" cy="186" r="12" class="op-circ" />
+        <text x="994" y="186" class="tx-op">+</text>
+        <line x1="994" y1="198" x2="994" y2="224" class="line" marker-end="url(#arr)" />
+
+        <!-- Inner Dashed Box: Conv 1x1 + BN Folding -->
+        <rect x="856" y="226" width="276" height="196" rx="14" class="dash-inner" />
+
+        <!-- Train Mode -->
+        <g class="train-only">
+          <line x1="994" y1="226" x2="994" y2="248" class="line" marker-end="url(#arr)" />
+          <rect x="900" y="250" width="188" height="44" rx="7" class="box-blue" />
+          <text x="994" y="265" class="tx-sm">Conv 1×1 (<tspan font-style="italic">C</tspan><tspan dy="3" font-size="9" font-style="italic">m</tspan><tspan dy="-3">→</tspan><tspan font-style="italic">C</tspan><tspan dy="3" font-size="9" font-style="italic">m</tspan><tspan dy="-3">)</tspan></text>
+          <text x="994" y="282" class="tx-xs">bias = False</text>
+
+          <line x1="994" y1="294" x2="994" y2="316" class="line" marker-end="url(#arr)" />
+          <rect x="900" y="318" width="188" height="46" rx="7" class="box-gray" />
+          <text x="994" y="333" class="tx-sm">BatchNorm2d</text>
+          <text x="994" y="351" class="tx-xs">Init: γ = 0, β = 0</text>
+
+          <line x1="994" y1="364" x2="994" y2="466" class="line" marker-end="url(#arr)" />
+          <text x="1004" y="396" class="tx-rep">→ Fused Conv 1×1</text>
+        </g>
+
+        <!-- Deploy Mode -->
+        <g class="deploy-only">
+          <line x1="994" y1="226" x2="994" y2="292" class="line" marker-end="url(#arr)" />
+          <rect x="894" y="294" width="200" height="66" rx="7" class="box-deploy" />
+          <text x="994" y="316" class="tx">Conv 1×1 (<tspan font-style="italic">C</tspan><tspan dy="3" font-size="9" font-style="italic">m</tspan><tspan dy="-3">→</tspan><tspan font-style="italic">C</tspan><tspan dy="3" font-size="9" font-style="italic">m</tspan><tspan dy="-3">)</tspan></text>
+          <text x="994" y="340" class="tx-xs">Fused (Conv + BN)</text>
+
+          <line x1="994" y1="360" x2="994" y2="466" class="line" marker-end="url(#arr)" />
+        </g>
+
+        <!-- Bidirectional Scaling Gate: 2 * Sigmoid -->
+        <rect x="908" y="468" width="172" height="46" rx="7" class="box-peach" />
+        <text x="994" y="483" class="tx">2 × Sigmoid</text>
+        <text x="994" y="502" class="tx-xs"><tspan font-style="italic">G</tspan><tspan dy="2.5" font-size="8" font-style="italic">blob</tspan><tspan dy="-2.5"> ∈ (0, 2), init = 1</tspan></text>
+
+        <line x1="994" y1="514" x2="994" y2="549" class="line" marker-end="url(#arr)" />
+
+        <!-- Element-wise Mul -->
+        <circle cx="994" cy="564" r="13" class="op-circ" />
+        <text x="994" y="564" class="tx-op">×</text>
+        <line x1="994" y1="577" x2="994" y2="614" class="line" marker-end="url(#arr)" />
+
+        <!-- Output F_blob -->
+        <rect x="932" y="616" width="124" height="36" rx="7" class="box-gray" />
+        <text x="994" y="634" class="tx">Output (<tspan font-style="italic">F</tspan><tspan dy="3" font-size="9" font-style="italic">blob</tspan><tspan dy="-3">)</tspan></text>
+
+        <!-- Module Name -->
+        <text x="1152" y="642" class="tx-title">Fast-BA</text>
+      </g>
+    </svg>
+  </div>
+
+  <script>
+    function setMode(mode) {
+      document.body.className = 'mode-' + mode;
+      document.getElementById('btn-train').className = mode === 'train' ? 'active' : '';
+      document.getElementById('btn-deploy').className = mode === 'deploy' ? 'active' : '';
+    }
+  </script>
+</body>
+</html>

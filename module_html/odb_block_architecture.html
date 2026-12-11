@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ODB-Block Architecture Diagram</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #ffffff;
+      color: #1f2937;
+      font-family: "Times New Roman", Times, Georgia, serif;
+      padding: 20px 16px 28px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .toolbar {
+      width: 100%;
+      max-width: 1036px;
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 10px;
+    }
+    .switch {
+      display: inline-flex;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+    }
+    .switch button {
+      border: none;
+      background: #ffffff;
+      color: #4b5563;
+      padding: 5px 13px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .switch button.active {
+      background: #1f2937;
+      color: #ffffff;
+    }
+    .canvas {
+      width: 100%;
+      max-width: 1036px;
+      display: flex;
+      justify-content: center;
+    }
+    svg {
+      max-width: 100%;
+      height: auto;
+      display: block;
+    }
+    body.mode-train .deploy-only { display: none; }
+    body.mode-deploy .train-only { display: none; }
+
+    /* Delicate Pastel Functional Zones */
+    .z-blue   { fill: #e7f0fb; stroke: #c0d6f0; stroke-width: 1.05; }
+    .z-lav    { fill: #f3eafb; stroke: #dbc7ee; stroke-width: 1.05; }
+    .z-ice    { fill: #eef6fc; stroke: #c6dff2; stroke-width: 1.05; }
+    .z-cream  { fill: #fdf7e3; stroke: #eee0b4; stroke-width: 1.05; }
+    .z-legend { fill: #f4faf5; stroke: #94ab9e; stroke-width: 1.0; }
+
+    /* Strict IEEE / LaTeX Typography */
+    .tx-ztitle { font-family: "Times New Roman", Times, Georgia, serif; font-size: 13px; font-weight: 700; fill: #111827; text-anchor: middle; dominant-baseline: central; }
+    .tx-var    { font-family: "Times New Roman", Times, Georgia, serif; font-size: 13.5px; font-style: italic; font-weight: 700; fill: #111827; text-anchor: middle; dominant-baseline: central; }
+    .tx-var-p  { font-family: "Times New Roman", Times, Georgia, serif; font-size: 12px; font-style: italic; font-weight: 700; fill: #4c3a75; text-anchor: middle; dominant-baseline: central; }
+    .tx-var-o  { font-family: "Times New Roman", Times, Georgia, serif; font-size: 12px; font-style: italic; font-weight: 700; fill: #b05516; text-anchor: middle; dominant-baseline: central; }
+    .tx-leg    { font-family: "Times New Roman", Times, Georgia, serif; font-size: 11px; fill: #1f2937; text-anchor: start; dominant-baseline: central; }
+    .tx-leg-b  { font-family: "Times New Roman", Times, Georgia, serif; font-size: 10.5px; font-weight: 700; fill: #1f2937; text-anchor: middle; dominant-baseline: central; }
+
+    /* One Unified Arrow Color Per Branch */
+    .ln-k { fill: none; stroke: #1f2937; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+    .ln-p { fill: none; stroke: #4c3a75; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+    .ln-o { fill: none; stroke: #c96824; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+
+    @media print {
+      .toolbar { display: none; }
+      body { padding: 0; }
+    }
+  </style>
+</head>
+<body class="mode-train">
+  <div class="toolbar">
+    <div class="switch">
+      <button id="btn-train" class="active" onclick="setMode('train')">Train</button>
+      <button id="btn-deploy" onclick="setMode('deploy')">Deploy (Fold)</button>
+    </div>
+  </div>
+
+  <div class="canvas">
+    <svg viewBox="0 0 1036 326" width="1036" height="326" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <!-- Soft Vertical Layer-Bar Gradients -->
+        <linearGradient id="g-conv" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#fdf1cc" />
+          <stop offset="100%" stop-color="#f6df9d" />
+        </linearGradient>
+        <linearGradient id="g-fused" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#fde5ca" />
+          <stop offset="100%" stop-color="#f5c694" />
+        </linearGradient>
+        <linearGradient id="g-norm" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#e4f3df" />
+          <stop offset="100%" stop-color="#cce5c4" />
+        </linearGradient>
+        <linearGradient id="g-act" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#daf0d6" />
+          <stop offset="100%" stop-color="#beddb8" />
+        </linearGradient>
+        <linearGradient id="g-gate" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#fde0c7" />
+          <stop offset="100%" stop-color="#f6c298" />
+        </linearGradient>
+        <linearGradient id="g-lav-pill" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#e2e4fc" />
+          <stop offset="100%" stop-color="#c9ccf4" />
+        </linearGradient>
+        <linearGradient id="g-ice-pill" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#d7ecfa" />
+          <stop offset="100%" stop-color="#b7dbf2" />
+        </linearGradient>
+
+        <!-- 3D Feature Slab Face Gradients -->
+        <linearGradient id="g-slab-x" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#d1d6dc" />
+          <stop offset="100%" stop-color="#afb6bf" />
+        </linearGradient>
+        <linearGradient id="g-slab-fin" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#d5dfe9" />
+          <stop offset="100%" stop-color="#b1c3d5" />
+        </linearGradient>
+        <linearGradient id="g-slab-disc" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#d6cae9" />
+          <stop offset="100%" stop-color="#b29ed1" />
+        </linearGradient>
+        <linearGradient id="g-slab-blob" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#bed9ef" />
+          <stop offset="100%" stop-color="#8fb9dc" />
+        </linearGradient>
+        <linearGradient id="g-slab-fout" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#e1d8c8" />
+          <stop offset="100%" stop-color="#c1b39b" />
+        </linearGradient>
+        <linearGradient id="g-slab-y" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#da6b6b" />
+          <stop offset="100%" stop-color="#ba4848" />
+        </linearGradient>
+
+        <!-- 3-Layer Staggered Attention Gate Map G (blue -> teal -> emerald) -->
+        <linearGradient id="g-map-3" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#1976b8" />
+          <stop offset="100%" stop-color="#2297d4" />
+        </linearGradient>
+        <linearGradient id="g-map-2" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#20a4c8" />
+          <stop offset="100%" stop-color="#2bb89c" />
+        </linearGradient>
+        <linearGradient id="g-map-1" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#29b59d" />
+          <stop offset="100%" stop-color="#4ec96d" />
+        </linearGradient>
+
+        <filter id="f-sh" x="-25%" y="-25%" width="150%" height="150%">
+          <feGaussianBlur stdDeviation="2.0" />
+        </filter>
+
+        <!-- Crisp Unified Arrow Markers -->
+        <marker id="ak" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.6" markerHeight="5.6" orient="auto-start-reverse">
+          <path d="M 0 1.4 L 10 5 L 0 8.6 z" fill="#1f2937" />
+        </marker>
+        <marker id="ap" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.6" markerHeight="5.6" orient="auto-start-reverse">
+          <path d="M 0 1.4 L 10 5 L 0 8.6 z" fill="#4c3a75" />
+        </marker>
+        <marker id="ao" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.6" markerHeight="5.6" orient="auto-start-reverse">
+          <path d="M 0 1.4 L 10 5 L 0 8.6 z" fill="#c96824" />
+        </marker>
+      </defs>
+
+      <!-- =============================================================== -->
+      <!-- BACKGROUND PASTEL ZONES (COMPACT, ZERO EMPTY VOIDS)             -->
+      <!-- =============================================================== -->
+      <rect x="72" y="28" width="146" height="286" rx="12" class="z-blue" />
+      <rect x="230" y="28" width="452" height="134" rx="12" class="z-lav" />
+      <rect x="230" y="172" width="452" height="142" rx="12" class="z-ice" />
+      <rect x="694" y="28" width="330" height="186" rx="12" class="z-cream" />
+      <rect x="694" y="224" width="330" height="90" rx="10" class="z-legend" />
+
+      <!-- Clean Minimal Zone Titles (No Subtitles, No Clutter) -->
+      <text x="145" y="46" class="tx-ztitle">Shared Bottleneck</text>
+      <text x="456" y="44" class="tx-ztitle">CC-OD Branch</text>
+      <text x="456" y="188" class="tx-ztitle">Fast-BA Branch</text>
+      <text x="784" y="46" class="tx-ztitle">Synergistic Fusion &amp; Residual</text>
+
+      <!-- =============================================================== -->
+      <!-- CLEAN OUTER RESIDUAL SHORTCUT (X -> Final Residual +)           -->
+      <!-- =============================================================== -->
+      <path d="M 32 126 L 32 13 L 886 13 L 886 114" class="ln-k" marker-end="url(#ak)" />
+
+      <!-- =============================================================== -->
+      <!-- INPUT 3D FULL-THICKNESS FEATURE SLAB X                          -->
+      <!-- =============================================================== -->
+      <g>
+  <polygon points="18.00,206.50 28.00,206.50 43.00,196.50 33.00,196.50" fill="#1f2937" opacity="0.09" filter="url(#f-sh)" />
+  <polygon points="16.00,137.00 31.00,127.00 41.00,127.00 26.00,137.00" fill="#e1e6ec" stroke="#4b5563" stroke-width="0.85" stroke-linejoin="round" />
+  <polygon points="16.00,137.00 26.00,137.00 26.00,203.00 16.00,203.00" fill="#8e959f" stroke="#4b5563" stroke-width="0.85" stroke-linejoin="round" />
+  <polygon points="26.00,137.00 41.00,127.00 41.00,193.00 26.00,203.00" fill="url(#g-slab-x)" stroke="#4b5563" stroke-width="0.9" stroke-linejoin="round" />
+</g>
+      <text x="18" y="121" class="tx-var">X</text>
+      <line x1="43" y1="170" x2="80" y2="170" class="ln-k" marker-end="url(#ak)" />
+
+      <!-- =============================================================== -->
+      <!-- ZONE 1: SHARED BOTTLENECK                                       -->
+      <!-- =============================================================== -->
+      <g class="train-only">
+        <g>
+  <rect x="84.0" y="136.0" width="22.0" height="68.0" rx="5" fill="url(#g-conv)" stroke="#4b5563" stroke-width="0.95" />
+  <text x="95.0" y="170.0" transform="rotate(-90 95.0 170.0)" font-family="Times New Roman, Times, Georgia, serif" font-size="11.2" font-weight="600" fill="#1f2937" text-anchor="middle" dominant-baseline="central">1×1 Conv</text>
+</g>
+<g>
+  <rect x="106.0" y="136.0" width="22.0" height="68.0" rx="5" fill="url(#g-norm)" stroke="#4b5563" stroke-width="0.95" />
+  <text x="117.0" y="170.0" transform="rotate(-90 117.0 170.0)" font-family="Times New Roman, Times, Georgia, serif" font-size="11.2" font-weight="600" fill="#1f2937" text-anchor="middle" dominant-baseline="central">BN</text>
+</g>
+<g>
+  <rect x="128.0" y="136.0" width="22.0" height="68.0" rx="5" fill="url(#g-act)" stroke="#4b5563" stroke-width="0.95" />
+  <text x="139.0" y="170.0" transform="rotate(-90 139.0 170.0)" font-family="Times New Roman, Times, Georgia, serif" font-size="11.2" font-weight="600" fill="#1f2937" text-anchor="middle" dominant-baseline="central">ReLU</text>
+</g>
+        <line x1="150" y1="170" x2="172" y2="170" class="ln-k" marker-end="url(#ak)" />
+      </g>
+      <g class="deploy-only">
+        <g>
+  <rect x="88.0" y="136.0" width="31.0" height="68.0" rx="5" fill="url(#g-fused)" stroke="#4b5563" stroke-width="0.95" />
+  <text x="103.5" y="170.0" transform="rotate(-90 103.5 170.0)" font-family="Times New Roman, Times, Georgia, serif" font-size="10.5" font-weight="600" fill="#1f2937" text-anchor="middle" dominant-baseline="central">Fused 1×1</text>
+</g>
+<g>
+  <rect x="119.0" y="136.0" width="25.0" height="68.0" rx="5" fill="url(#g-act)" stroke="#4b5563" stroke-width="0.95" />
+  <text x="131.5" y="170.0" transform="rotate(-90 131.5 170.0)" font-family="Times New Roman, Times, Georgia, serif" font-size="11.2" font-weight="600" fill="#1f2937" text-anchor="middle" dominant-baseline="central">ReLU</text>
+</g>
+        <line x1="144" y1="170" x2="172" y2="170" class="ln-k" marker-end="url(#ak)" />
+      </g>
+
+      <!-- Half-Thickness Bottleneck Slab F_in -->
+      <g>
+  <polygon points="178.00,202.50 183.00,202.50 196.00,193.50 191.00,193.50" fill="#1f2937" opacity="0.09" filter="url(#f-sh)" />
+  <polygon points="176.00,141.00 189.00,132.00 194.00,132.00 181.00,141.00" fill="#dfe8f1" stroke="#4b5563" stroke-width="0.85" stroke-linejoin="round" />
+  <polygon points="176.00,141.00 181.00,141.00 181.00,199.00 176.00,199.00" fill="#899cb0" stroke="#4b5563" stroke-width="0.85" stroke-linejoin="round" />
+  <polygon points="181.00,141.00 194.00,132.00 194.00,190.00 181.00,199.00" fill="url(#g-slab-fin)" stroke="#4b5563" stroke-width="0.9" stroke-linejoin="round" />
+</g>
+      <text x="188" y="124" class="tx-var">F<tspan dy="2.5" font-size="8.5" font-style="normal">in</tspan><tspan dy="-2.5"></tspan></text>
+
+      <!-- Fork from F_in to CC-OD (Upper Slate-Purple) & Fast-BA (Lower Warm Orange) -->
+      <line x1="194" y1="170" x2="209" y2="170" class="ln-k" />
+      <path d="M 209 170 L 209 102 L 248 102" class="ln-p" />
+      <path d="M 209 170 L 209 260 L 248 260" class="ln-o" />
+
+      <!-- =============================================================== -->
+      <!-- ZONE 2A: CC-OD BRANCH (UNIFIED SLATE-PURPLE ROUTING)            -->
+      <!-- =============================================================== -->
+      <line x1="248" y1="102" x2="394" y2="102" class="ln-p" />
+      <text x="309" y="94" class="tx-var-p">F<tspan dy="2" font-size="8" font-style="normal">in</tspan><tspan dy="-2"></tspan></text>
+      <line x1="394" y1="102" x2="394" y2="85" class="ln-p" marker-end="url(#ap)" />
+      <line x1="394" y1="102" x2="394" y2="119" class="ln-p" marker-end="url(#ap)" />
+
+      <path d="M 248 102 L 248 74 L 260 74" class="ln-p" marker-end="url(#ap)" />
+      <path d="M 248 102 L 248 130 L 260 130" class="ln-p" marker-end="url(#ap)" />
+
+      <g class="train-only">
+        <g>
+  <rect x="264.0" y="62.5" width="90.0" height="23.0" rx="5" fill="url(#g-conv)" stroke="#4b5563" stroke-width="0.95" />
+  <text x="309.0" y="74.0" font-family="Times New Roman, Times, Georgia, serif" font-size="10.8" font-weight="600" fill="#1f2937" text-anchor="middle" dominant-baseline="central">1×5 DWConv</text>
+</g>
+        <g>
+  <rect x="264.0" y="118.5" width="90.0" height="23.0" rx="5" fill="url(#g-conv)" stroke="#4b5563" stroke-width="0.95" />
+  <text x="309.0" y="130.0" font-family="Times New Roman, Times, Georgia, serif" font-size="10.8" font-weight="600" fill="#1f2937" text-anchor="middle" dominant-baseline="central">5×1 DWConv</text>
+</g>
+      </g>
+      <g class="deploy-only">
+        <g>
+  <rect x="264.0" y="62.5" width="90.0" height="23.0" rx="5" fill="url(#g-fused)" stroke="#4b5563" stroke-width="0.95" />
+  <text x="309.0" y="74.0" font-family="Times New Roman, Times, Georgia, serif" font-size="10.8" font-weight="600" fill="#1f2937" text-anchor="middle" dominant-baseline="central">Static 1×5</text>
+</g>
+        <g>
+  <rect x="264.0" y="118.5" width="90.0" height="23.0" rx="5" fill="url(#g-fused)" stroke="#4b5563" stroke-width="0.95" />
+  <text x="309.0" y="130.0" font-family="Times New Roman, Times, Georgia, serif" font-size="10.8" font-weight="600" fill="#1f2937" text-anchor="middle" dominant-baseline="central">Static 5×1</text>
+</g>
+      </g>
+
+      <line x1="354" y1="74" x2="382" y2="74" class="ln-p" marker-end="url(#ap)" />
+      <text x="369" y="64" class="tx-var-p">F<tspan dy="2" font-size="8">H</tspan><tspan dy="-2"></tspan></text>
+
+      <line x1="354" y1="130" x2="382" y2="130" class="ln-p" marker-end="url(#ap)" />
+      <text x="369" y="141" class="tx-var-p">F<tspan dy="2" font-size="8">V</tspan><tspan dy="-2"></tspan></text>
+
+      <g>
+  <circle cx="394.0" cy="74.0" r="9.0" fill="#ffffff" stroke="#4c3a75" stroke-width="1.2" />
+  <text x="394.0" y="74.0" font-family="Times New Roman, Times, Georgia, serif" font-size="14" font-weight="700" fill="#2d204a" text-anchor="middle" dominant-baseline="central">−</text>
+</g>
+      <g>
+  <circle cx="394.0" cy="130.0" r="9.0" fill="#ffffff" stroke="#4c3a75" stroke-width="1.2" />
+  <text x="394.0" y="130.0" font-family="Times New Roman, Times, Georgia, serif" font-size="14" font-weight="700" fill="#2d204a" text-anchor="middle" dominant-baseline="central">−</text>
+</g>
+
+      <path d="M 403 74 L 436 74 L 436 90" class="ln-p" marker-end="url(#ap)" />
+      <text x="421" y="64" class="tx-var-p"><tspan font-style="normal">Δ</tspan><tspan dy="2" font-size="8">H</tspan><tspan dy="-2"></tspan></text>
+
+      <path d="M 403 130 L 436 130 L 436 114" class="ln-p" marker-end="url(#ap)" />
+      <text x="421" y="141" class="tx-var-p"><tspan font-style="normal">Δ</tspan><tspan dy="2" font-size="8">V</tspan><tspan dy="-2"></tspan></text>
+
+      <g>
+  <circle cx="436.0" cy="102.0" r="10.0" fill="#fde8e8" stroke="#b91c1c" stroke-width="1.3" />
+  <circle cx="436.0" cy="102.0" r="2.6" fill="#b91c1c" />
+</g>
+      <line x1="446" y1="102" x2="466" y2="102" class="ln-p" marker-end="url(#ap)" />
+
+      <g>
+  <rect x="470.0" y="72.0" width="22.0" height="60.0" rx="5" fill="url(#g-act)" stroke="#4b5563" stroke-width="0.95" />
+  <text x="481.0" y="102.0" transform="rotate(-90 481.0 102.0)" font-family="Times New Roman, Times, Georgia, serif" font-size="10.8" font-weight="600" fill="#1f2937" text-anchor="middle" dominant-baseline="central">ReLU</text>
+</g>
+<g>
+  <rect x="492.0" y="72.0" width="22.0" height="60.0" rx="5" fill="url(#g-norm)" stroke="#4b5563" stroke-width="0.95" />
+  <text x="503.0" y="102.0" transform="rotate(-90 503.0 102.0)" font-family="Times New Roman, Times, Georgia, serif" font-size="10.8" font-weight="600" fill="#1f2937" text-anchor="middle" dominant-baseline="central">BN</text>
+</g>
+      <line x1="514" y1="102" x2="536" y2="102" class="ln-p" marker-end="url(#ap)" />
+
+      <!-- Thin Lavender Slab F_d -->
+      <g>
+  <polygon points="542.00,130.50 547.00,130.50 559.00,122.50 554.00,122.50" fill="#1f2937" opacity="0.09" filter="url(#f-sh)" />
+  <polygon points="540.00,77.00 552.00,69.00 557.00,69.00 545.00,77.00" fill="#e3dbf2" stroke="#4b5563" stroke-width="0.85" stroke-linejoin="round" />
+  <polygon points="540.00,77.00 545.00,77.00 545.00,127.00 540.00,127.00" fill="#8c79ae" stroke="#4b5563" stroke-width="0.85" stroke-linejoin="round" />
+  <polygon points="545.00,77.00 557.00,69.00 557.00,119.00 545.00,127.00" fill="url(#g-slab-disc)" stroke="#4b5563" stroke-width="0.9" stroke-linejoin="round" />
+</g>
+      <text x="550" y="62" class="tx-var">F<tspan dy="2.5" font-size="8.5" font-style="italic">d</tspan><tspan dy="-2.5"></tspan></text>
+      <line x1="557" y1="102" x2="585" y2="102" class="ln-p" marker-end="url(#ap)" />
+
+      <!-- Compact Learnable Channel Scale alpha -->
+      <g>
+  <circle cx="598.0" cy="102.0" r="9.5" fill="#ffffff" stroke="#4c3a75" stroke-width="1.2" />
+  <text x="598.0" y="102.0" font-family="Times New Roman, Times, Georgia, serif" font-size="14.5" font-weight="700" fill="#2d204a" text-anchor="middle" dominant-baseline="central">×</text>
+</g>
+      <rect x="580" y="131" width="36" height="20" rx="10" fill="url(#g-gate)" stroke="#4b5563" stroke-width="0.95" />
+      <text x="598" y="141" class="tx-var" style="font-size:12px;">α</text>
+      <line x1="598" y1="131" x2="598" y2="114" class="ln-p" marker-end="url(#ap)" />
+
+      <!-- Exit to Fusion Zone -->
+      <path d="M 607.5 102 L 718 102 L 718 115" class="ln-p" marker-end="url(#ap)" />
+      <text x="646" y="92" class="tx-var-p">α · F<tspan dy="2" font-size="8" font-style="italic">d</tspan><tspan dy="-2"></tspan></text>
+
+      <!-- =============================================================== -->
+      <!-- ZONE 2B: FAST-BA BRANCH (UNIFIED WARM ORANGE ROUTING)           -->
+      <!-- =============================================================== -->
+      <!-- Top Multiplicative Identity Skip F_in -->
+      <path d="M 248 260 L 248 212 L 598 212 L 598 247" class="ln-o" marker-end="url(#ao)" />
+      <text x="424" y="203" class="tx-var-o">F<tspan dy="2" font-size="8" font-style="normal">in</tspan><tspan dy="-2"></tspan></text>
+
+      <!-- Parallel Dual Pooling -->
+      <path d="M 248 260 L 248 238 L 260 238" class="ln-o" marker-end="url(#ao)" />
+      <path d="M 248 260 L 248 282 L 260 282" class="ln-o" marker-end="url(#ao)" />
+      <g>
+  <rect x="264.0" y="226.5" width="88.0" height="23.0" rx="5" fill="url(#g-norm)" stroke="#4b5563" stroke-width="0.95" />
+  <text x="308.0" y="238.0" font-family="Times New Roman, Times, Georgia, serif" font-size="10.8" font-weight="600" fill="#1f2937" text-anchor="middle" dominant-baseline="central">3×3 AvgPool</text>
+</g>
+      <g>
+  <rect x="264.0" y="270.5" width="88.0" height="23.0" rx="5" fill="url(#g-norm)" stroke="#4b5563" stroke-width="0.95" />
+  <text x="308.0" y="282.0" font-family="Times New Roman, Times, Georgia, serif" font-size="10.8" font-weight="600" fill="#1f2937" text-anchor="middle" dominant-baseline="central">3×3 MaxPool</text>
+</g>
+
+      <!-- Pool Add -->
+      <path d="M 352 238 L 378 238 L 378 248" class="ln-o" marker-end="url(#ao)" />
+      <path d="M 352 282 L 378 282 L 378 272" class="ln-o" marker-end="url(#ao)" />
+      <g>
+  <circle cx="378.0" cy="260.0" r="9.5" fill="#ffffff" stroke="#9c4d18" stroke-width="1.2" />
+  <text x="378.0" y="260.0" font-family="Times New Roman, Times, Georgia, serif" font-size="14.5" font-weight="700" fill="#6b320d" text-anchor="middle" dominant-baseline="central">+</text>
+</g>
+
+      <!-- Vertical Gating Layer-Bars (Train vs Deploy) -->
+      <g class="train-only">
+        <line x1="387.5" y1="260" x2="402" y2="260" class="ln-o" marker-end="url(#ao)" />
+        <g>
+  <rect x="406.0" y="226.0" width="22.0" height="68.0" rx="5" fill="url(#g-conv)" stroke="#4b5563" stroke-width="0.95" />
+  <text x="417.0" y="260.0" transform="rotate(-90 417.0 260.0)" font-family="Times New Roman, Times, Georgia, serif" font-size="10.8" font-weight="600" fill="#1f2937" text-anchor="middle" dominant-baseline="central">1×1 Conv</text>
+</g>
+<g>
+  <rect x="428.0" y="226.0" width="22.0" height="68.0" rx="5" fill="url(#g-norm)" stroke="#4b5563" stroke-width="0.95" />
+  <text x="439.0" y="260.0" transform="rotate(-90 439.0 260.0)" font-family="Times New Roman, Times, Georgia, serif" font-size="10.8" font-weight="600" fill="#1f2937" text-anchor="middle" dominant-baseline="central">BN</text>
+</g>
+<g>
+  <rect x="450.0" y="226.0" width="24.0" height="68.0" rx="5" fill="url(#g-gate)" stroke="#4b5563" stroke-width="0.95" />
+  <text x="462.0" y="260.0" transform="rotate(-90 462.0 260.0)" font-family="Times New Roman, Times, Georgia, serif" font-size="10.6" font-weight="600" fill="#1f2937" text-anchor="middle" dominant-baseline="central">2×Sigmoid</text>
+</g>
+        <line x1="474" y1="260" x2="498" y2="260" class="ln-o" marker-end="url(#ao)" />
+      </g>
+      <g class="deploy-only">
+        <line x1="387.5" y1="260" x2="407" y2="260" class="ln-o" marker-end="url(#ao)" />
+        <g>
+  <rect x="411.0" y="226.0" width="31.0" height="68.0" rx="5" fill="url(#g-fused)" stroke="#4b5563" stroke-width="0.95" />
+  <text x="426.5" y="260.0" transform="rotate(-90 426.5 260.0)" font-family="Times New Roman, Times, Georgia, serif" font-size="10.3" font-weight="600" fill="#1f2937" text-anchor="middle" dominant-baseline="central">Fused 1×1</text>
+</g>
+<g>
+  <rect x="442.0" y="226.0" width="26.0" height="68.0" rx="5" fill="url(#g-gate)" stroke="#4b5563" stroke-width="0.95" />
+  <text x="455.0" y="260.0" transform="rotate(-90 455.0 260.0)" font-family="Times New Roman, Times, Georgia, serif" font-size="10.6" font-weight="600" fill="#1f2937" text-anchor="middle" dominant-baseline="central">2×Sigmoid</text>
+</g>
+        <line x1="468" y1="260" x2="498" y2="260" class="ln-o" marker-end="url(#ao)" />
+      </g>
+
+      <!-- 3-Layer Staggered Blue-Teal-Emerald Gradient Gate Stack G -->
+      <g>
+        <rect x="514" y="237" width="32" height="32" rx="2.5" fill="url(#g-map-3)" stroke="#2c5f82" stroke-width="0.75" />
+        <rect x="508" y="242" width="32" height="32" rx="2.5" fill="url(#g-map-2)" stroke="#246e78" stroke-width="0.8" />
+        <rect x="502" y="247" width="32" height="32" rx="2.5" fill="url(#g-map-1)" stroke="#2d3748" stroke-width="0.95" />
+        <text x="525" y="227" class="tx-var">G</text>
+      </g>
+
+      <line x1="546" y1="260" x2="585" y2="260" class="ln-o" marker-end="url(#ao)" />
+      <g>
+  <circle cx="598.0" cy="260.0" r="9.5" fill="#ffffff" stroke="#9c4d18" stroke-width="1.2" />
+  <text x="598.0" y="260.0" font-family="Times New Roman, Times, Georgia, serif" font-size="14.5" font-weight="700" fill="#6b320d" text-anchor="middle" dominant-baseline="central">×</text>
+</g>
+      <line x1="607.5" y1="260" x2="630" y2="260" class="ln-o" marker-end="url(#ao)" />
+
+      <!-- Thin Sky-Slate Slab F_b -->
+      <g>
+  <polygon points="636.00,288.50 641.00,288.50 653.00,280.50 648.00,280.50" fill="#1f2937" opacity="0.09" filter="url(#f-sh)" />
+  <polygon points="634.00,235.00 646.00,227.00 651.00,227.00 639.00,235.00" fill="#d3e6f6" stroke="#4b5563" stroke-width="0.85" stroke-linejoin="round" />
+  <polygon points="634.00,235.00 639.00,235.00 639.00,285.00 634.00,285.00" fill="#6c97b8" stroke="#4b5563" stroke-width="0.85" stroke-linejoin="round" />
+  <polygon points="639.00,235.00 651.00,227.00 651.00,277.00 639.00,285.00" fill="url(#g-slab-blob)" stroke="#4b5563" stroke-width="0.9" stroke-linejoin="round" />
+</g>
+      <text x="645" y="220" class="tx-var">F<tspan dy="2.5" font-size="8.5" font-style="italic">b</tspan><tspan dy="-2.5"></tspan></text>
+
+      <!-- Exit to Fusion Zone -->
+      <path d="M 651 260 L 668 260 L 668 180 L 718 180 L 718 142" class="ln-o" marker-end="url(#ao)" />
+
+      <!-- =============================================================== -->
+      <!-- ZONE 3: SYNERGISTIC FUSION & RESIDUAL                           -->
+      <!-- =============================================================== -->
+      <g>
+  <circle cx="718.0" cy="128.0" r="10.5" fill="#ffffff" stroke="#2d3748" stroke-width="1.2" />
+  <text x="718.0" y="128.0" font-family="Times New Roman, Times, Georgia, serif" font-size="15.5" font-weight="700" fill="#111827" text-anchor="middle" dominant-baseline="central">+</text>
+</g>
+      <line x1="728.5" y1="128" x2="746" y2="128" class="ln-k" marker-end="url(#ak)" />
+
+      <!-- Thin Sandstone Slab F_hat (F with circumflex hat!) -->
+      <g>
+  <polygon points="752.00,158.50 757.00,158.50 770.00,150.50 765.00,150.50" fill="#1f2937" opacity="0.09" filter="url(#f-sh)" />
+  <polygon points="750.00,101.00 763.00,93.00 768.00,93.00 755.00,101.00" fill="#ece4d8" stroke="#4b5563" stroke-width="0.85" stroke-linejoin="round" />
+  <polygon points="750.00,101.00 755.00,101.00 755.00,155.00 750.00,155.00" fill="#a39784" stroke="#4b5563" stroke-width="0.85" stroke-linejoin="round" />
+  <polygon points="755.00,101.00 768.00,93.00 768.00,147.00 755.00,155.00" fill="url(#g-slab-fout)" stroke="#4b5563" stroke-width="0.9" stroke-linejoin="round" />
+</g>
+      <text x="762" y="86" class="tx-var">F</text>
+      <path d="M 758.5 76.5 L 762.5 73 L 766.5 76.5" fill="none" stroke="#111827" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+
+      <!-- Bottleneck Expansion (Train vs Deploy) -->
+      <g class="train-only">
+        <line x1="769" y1="128" x2="792" y2="128" class="ln-k" marker-end="url(#ak)" />
+        <g>
+  <rect x="796.0" y="94.0" width="23.0" height="68.0" rx="5" fill="url(#g-conv)" stroke="#4b5563" stroke-width="0.95" />
+  <text x="807.5" y="128.0" transform="rotate(-90 807.5 128.0)" font-family="Times New Roman, Times, Georgia, serif" font-size="11.2" font-weight="600" fill="#1f2937" text-anchor="middle" dominant-baseline="central">1×1 Conv</text>
+</g>
+<g>
+  <rect x="819.0" y="94.0" width="22.0" height="68.0" rx="5" fill="url(#g-norm)" stroke="#4b5563" stroke-width="0.95" />
+  <text x="830.0" y="128.0" transform="rotate(-90 830.0 128.0)" font-family="Times New Roman, Times, Georgia, serif" font-size="11.2" font-weight="600" fill="#1f2937" text-anchor="middle" dominant-baseline="central">BN</text>
+</g>
+        <line x1="841" y1="128" x2="872" y2="128" class="ln-k" marker-end="url(#ak)" />
+      </g>
+      <g class="deploy-only">
+        <line x1="769" y1="128" x2="799" y2="128" class="ln-k" marker-end="url(#ak)" />
+        <g>
+  <rect x="803.0" y="94.0" width="31.0" height="68.0" rx="5" fill="url(#g-fused)" stroke="#4b5563" stroke-width="0.95" />
+  <text x="818.5" y="128.0" transform="rotate(-90 818.5 128.0)" font-family="Times New Roman, Times, Georgia, serif" font-size="10.5" font-weight="600" fill="#1f2937" text-anchor="middle" dominant-baseline="central">Fused 1×1</text>
+</g>
+        <line x1="834" y1="128" x2="872" y2="128" class="ln-k" marker-end="url(#ak)" />
+      </g>
+
+      <!-- Outer Residual Add + ReLU + Full-Thickness Coral Output Slab Y -->
+      <g>
+  <circle cx="886.0" cy="128.0" r="10.5" fill="#ffffff" stroke="#2d3748" stroke-width="1.2" />
+  <text x="886.0" y="128.0" font-family="Times New Roman, Times, Georgia, serif" font-size="15.5" font-weight="700" fill="#111827" text-anchor="middle" dominant-baseline="central">+</text>
+</g>
+      <line x1="896.5" y1="128" x2="918" y2="128" class="ln-k" marker-end="url(#ak)" />
+      <g>
+  <rect x="922.0" y="94.0" width="23.0" height="68.0" rx="5" fill="url(#g-act)" stroke="#4b5563" stroke-width="0.95" />
+  <text x="933.5" y="128.0" transform="rotate(-90 933.5 128.0)" font-family="Times New Roman, Times, Georgia, serif" font-size="11.2" font-weight="600" fill="#1f2937" text-anchor="middle" dominant-baseline="central">ReLU</text>
+</g>
+      <line x1="945" y1="128" x2="972" y2="128" class="ln-k" marker-end="url(#ak)" />
+
+      <g>
+  <polygon points="980.00,164.50 990.00,164.50 1005.00,154.50 995.00,154.50" fill="#1f2937" opacity="0.09" filter="url(#f-sh)" />
+  <polygon points="978.00,95.00 993.00,85.00 1003.00,85.00 988.00,95.00" fill="#e58484" stroke="#4b5563" stroke-width="0.85" stroke-linejoin="round" />
+  <polygon points="978.00,95.00 988.00,95.00 988.00,161.00 978.00,161.00" fill="#983b3b" stroke="#4b5563" stroke-width="0.85" stroke-linejoin="round" />
+  <polygon points="988.00,95.00 1003.00,85.00 1003.00,151.00 988.00,161.00" fill="url(#g-slab-y)" stroke="#4b5563" stroke-width="0.9" stroke-linejoin="round" />
+</g>
+      <text x="992" y="79" class="tx-var" style="fill:#991b1b;">Y</text>
+
+      <!-- =============================================================== -->
+      <!-- ZONE 4: COMPACT BOTTOM-RIGHT LEGEND BOX                         -->
+      <!-- =============================================================== -->
+      <g id="legend-box">
+        <!-- Row 1: All 4 Single-Ring Operators -->
+        <circle cx="712" cy="244" r="7.8" fill="#ffffff" stroke="#2d3748" stroke-width="1.1" />
+        <text x="712" y="244" font-family="Times New Roman, serif" font-size="12.5" font-weight="700" fill="#111827" text-anchor="middle" dominant-baseline="central">+</text>
+        <text x="724" y="244" class="tx-leg">Add</text>
+
+        <circle cx="764" cy="244" r="7.8" fill="#ffffff" stroke="#2d3748" stroke-width="1.1" />
+        <text x="764" y="244" font-family="Times New Roman, serif" font-size="12.5" font-weight="700" fill="#111827" text-anchor="middle" dominant-baseline="central">−</text>
+        <text x="776" y="244" class="tx-leg">Sub</text>
+
+        <circle cx="814" cy="244" r="7.8" fill="#ffffff" stroke="#2d3748" stroke-width="1.1" />
+        <text x="814" y="244" font-family="Times New Roman, serif" font-size="12.5" font-weight="700" fill="#111827" text-anchor="middle" dominant-baseline="central">×</text>
+        <text x="826" y="244" class="tx-leg">Mul</text>
+
+        <circle cx="868" cy="244" r="7.8" fill="#fde8e8" stroke="#b91c1c" stroke-width="1.15" />
+        <circle cx="868" cy="244" r="2.2" fill="#b91c1c" />
+        <text x="881" y="244" class="tx-leg">Orthogonal Mul</text>
+
+        <!-- Row 2: CC-OD -->
+        <rect x="704" y="261" width="56" height="19" rx="5" fill="url(#g-lav-pill)" stroke="#4b5563" stroke-width="0.9" />
+        <text x="732" y="270.5" class="tx-leg-b">CC-OD</text>
+        <text x="768" y="270.5" class="tx-leg">Convex-Constrained Orthogonal Discrepancy</text>
+
+        <!-- Row 3: Fast-BA -->
+        <rect x="704" y="287" width="56" height="19" rx="5" fill="url(#g-ice-pill)" stroke="#4b5563" stroke-width="0.9" />
+        <text x="732" y="296.5" class="tx-leg-b">Fast-BA</text>
+        <text x="768" y="296.5" class="tx-leg">Fast Dual-Pool Blob Synergy</text>
+      </g>
+    </svg>
+  </div>
+
+  <script>
+    function setMode(mode) {
+      document.body.className = 'mode-' + mode;
+      document.getElementById('btn-train').className = mode === 'train' ? 'active' : '';
+      document.getElementById('btn-deploy').className = mode === 'deploy' ? 'active' : '';
+    }
+  </script>
+</body>
+</html>
