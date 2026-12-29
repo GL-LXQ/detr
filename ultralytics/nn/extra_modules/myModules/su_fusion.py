@@ -9,13 +9,20 @@ import torch.nn.functional as F
 class SUFusion(nn.Module):
     """以有符号跨尺度差异引导两路已对齐特征的融合。"""
 
-    def __init__(self, channels: int, deploy: bool = False):
+    variant = "full"  # Older full-model checkpoints have no instance attribute.
+
+    def __init__(self, channels: int, deploy: bool = False, variant: str = "full"):
         super().__init__()
+        if variant not in ("full", "no_peak", "unsigned", "no_anchor"):
+            raise ValueError(f"Unknown SUFusion variant: {variant}")
+        self.variant = variant
         self.channels = channels
         self.deploy = deploy
-        self.peak_pool = nn.MaxPool2d(kernel_size=3, stride=1, padding=1)
         self.gate_conv = nn.Conv2d(2 * channels, channels, 3, padding=1, groups=channels)
 
+        if variant == "no_peak":
+            return
+        self.peak_pool = nn.MaxPool2d(kernel_size=3, stride=1, padding=1)
         temperature_shape = (1, channels, 1, 1)
         if deploy:
             self.register_buffer("temperature", torch.ones(temperature_shape))
@@ -35,24 +42,28 @@ class SUFusion(nn.Module):
         difference = f_low - f_high
 
         # 借鉴 SSM 的局部显著性筛选，用峰值距离软抑制有符号差异。
-        magnitude = difference.abs()
-        peak_distance = magnitude - self.peak_pool(magnitude)
-        temperature = self.temperature if self.deploy else F.softplus(self.temperature_logits)
-        peak_mask = torch.exp(temperature.to(dtype=difference.dtype) * peak_distance)
-        sparse_difference = difference * peak_mask
+        if self.variant == "no_peak":
+            sparse_difference = difference
+        else:
+            magnitude = difference.abs()
+            peak_distance = magnitude - self.peak_pool(magnitude)
+            temperature = self.temperature if self.deploy else F.softplus(self.temperature_logits)
+            peak_mask = torch.exp(temperature.to(dtype=difference.dtype) * peak_distance)
+            sparse_difference = (magnitude if self.variant == "unsigned" else difference) * peak_mask
 
         # 借鉴 AFF 的 LSS，将同一通道的共同响应与差异送入同一卷积组。
         batch, channels, height, width = common.shape
         paired = torch.stack((common, sparse_difference), dim=2).reshape(batch, 2 * channels, height, width)
         gate = self.gate_conv(paired).sigmoid()
-        return gate * f_low + (1.0 - gate) * f_high + common
+        mixed = gate * f_low + (1.0 - gate) * f_high
+        return mixed if self.variant == "no_anchor" else mixed + common
 
     @torch.no_grad()
     def switch_to_deploy(self):
         """将训练得到的温度折叠为部署时使用的常量。"""
-        if not self.deploy:
+        if not self.deploy and self.variant != "no_peak":
             temperature = F.softplus(self.temperature_logits)
             del self.temperature_logits
             self.register_buffer("temperature", temperature)
-            self.deploy = True
+        self.deploy = True
         return self

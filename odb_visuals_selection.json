@@ -1,0 +1,11 @@
+{
+  "fig5": [
+    {"image": "images/val/0000249_01635_d_0000006.jpg", "label": "Car on asphalt", "roi": [489,225,90,60], "target_id": 33, "reference": [530,230,15,9], "reference_name": "Unmarked pavement"},
+    {"image": "images/val/0000291_01001_d_0000873.jpg", "label": "Rider at a crossing", "roi": [486,161,120,80], "target_id": 135, "reference": [522,224,31,6], "reference_name": "Stop line"}
+  ],
+  "fig6": [
+    {"image": "images/val/0000333_01961_d_0000011.jpg", "label": "Car under trees", "roi": [685,509,120,105]},
+    {"image": "images/val/0000356_04313_d_0000651.jpg", "label": "Pedestrians in shadow", "roi": [764,160,104,91]},
+    {"image": "images/val/0000356_05097_d_0000655.jpg", "label": "Shadows on a crosswalk", "roi": [170,250,112,98]}
+  ]
+}

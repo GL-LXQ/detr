@@ -19,7 +19,7 @@ from ultralytics import RTDETR
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--model', default='ultralytics/cfg/models/rt-detr-2026/rtdetr-r18.yaml',
+    parser.add_argument('--model', default='ultralytics/cfg/models/rt-detr-2026/rtdetr-r18_odb_p3_p4_p5_sufusion.yaml',
                         help='RT-DETR model YAML path')
     args = parser.parse_args()
 

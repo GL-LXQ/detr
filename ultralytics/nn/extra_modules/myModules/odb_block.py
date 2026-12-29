@@ -30,6 +30,7 @@ __all__ = (
     "BasicBlock_ODB_R075",
     "BasicBlock_ODB_NoOD",
     "BasicBlock_ODB_NoBA",
+    "BasicBlock_ODB_PostBN",
     "BasicBlock_PlainBottleneck",
     "fuse_conv_and_bn",
 )
@@ -78,6 +79,8 @@ def fuse_conv_and_bn(conv: nn.Conv2d, bn: nn.BatchNorm2d) -> nn.Conv2d:
 
 class CCOD(nn.Module):
     """凸约束正交差异分支。FP16 和 BF16 输入的归一化响应以 FP32 返回。"""
+
+    post_bn_relu = False  # Also used by checkpoints saved before the ablation.
 
     def __init__(self, channels: int, deploy: bool = False):
         super().__init__()
@@ -158,6 +161,8 @@ class CCOD(nn.Module):
             x, u_h, u_v = x.float(), u_h.float(), u_v.float()
         delta_h = x - u_h
         delta_v = x - u_v
+        if self.post_bn_relu:
+            return self.relu(self.bn(delta_h * delta_v))
         # 归一化前用 ReLU 屏蔽异号差异响应。
         return self.bn(self.relu(delta_h * delta_v))
 
@@ -478,6 +483,16 @@ class BasicBlock_ODB_NoOD(BasicBlock_ODB):
 
     use_od = False
     use_ba = True
+
+
+class BasicBlock_ODB_PostBN(BasicBlock_ODB):
+    """Move only the CC-OD ReLU after normalization."""
+
+    def __new__(cls, *args, **kwargs):
+        block = super().__new__(cls, *args, **kwargs)
+        if isinstance(block, ODBBlock):
+            block.cc_od.post_bn_relu = True
+        return block
 
 
 class BasicBlock_PlainBottleneck(nn.Module):

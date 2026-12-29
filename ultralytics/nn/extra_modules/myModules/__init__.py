@@ -28,5 +28,6 @@ from .odb_block import (
     BasicBlock_ODB_R075,
     BasicBlock_ODB_NoOD,
     BasicBlock_ODB_NoBA,
+    BasicBlock_ODB_PostBN,
     BasicBlock_PlainBottleneck,
 )
